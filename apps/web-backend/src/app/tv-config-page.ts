@@ -84,7 +84,8 @@ const TV_CONFIG_HTML = `<!DOCTYPE html>
   <header>
     <div class="brand">ip<span>tv</span>nator <small>TV EDITION · PAINEL DE CONFIGURAÇÃO</small></div>
     <div class="row" style="margin-top:0">
-      <a class="pill-link" href="/">← Voltar para o PWA Web</a>
+      <a class="pill-link" style="background:var(--accent)" href="/tv/">▶ Abrir Interface Netflix TV</a>
+      <a class="pill-link" href="/">← PWA Web Clássico</a>
     </div>
   </header>
 
