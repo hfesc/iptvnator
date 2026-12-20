@@ -8,6 +8,7 @@ import { StalkerProvider } from './stalker';
 import { M3uProvider } from './m3u';
 export * from './storage';
 export * from './player';
+export { hasSamsungAvPlay, type AvPlayRect } from './avplay';
 export { ProviderTransport };
 export {
     CATALOG_REFRESH_MS,

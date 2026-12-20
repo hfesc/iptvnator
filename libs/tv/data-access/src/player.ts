@@ -1,4 +1,15 @@
-import { Media, Playback, Progress } from '@iptvnator/tv/util';
+import {
+    Media,
+    Playback,
+    Progress,
+    type TvBufferSeconds,
+    type TvPlayerEngine,
+} from '@iptvnator/tv/util';
+import {
+    hasSamsungAvPlay,
+    SamsungAvPlaySession,
+    type AvPlayRect,
+} from './avplay';
 import { tvLog } from './tv-log';
 
 /** The stream's file type from its path, never the address itself. */
@@ -21,10 +32,57 @@ export class NativePlayer {
         this.lastPlayback = undefined;
     }
     get hasConfirmedPlayback() {
+        if (this.avplay.isActive)
+            return this.confirmed && !this.avplay.paused && !this.avplay.ended;
         return this.confirmed && !this.video.paused && !this.video.ended;
     }
     get restoringPosition() {
         return !!this.restore && !this.restore.failed;
+    }
+    get usingAvPlay() {
+        return this.avplay.isActive;
+    }
+    get currentTime() {
+        return this.avplay.isActive
+            ? this.avplay.currentTime
+            : Number.isFinite(this.video.currentTime)
+              ? this.video.currentTime
+              : 0;
+    }
+    get duration() {
+        return this.avplay.isActive
+            ? this.avplay.duration
+            : Number.isFinite(this.video.duration)
+              ? this.video.duration
+              : 0;
+    }
+    get paused() {
+        return this.avplay.isActive ? this.avplay.paused : this.video.paused;
+    }
+    get ended() {
+        return this.avplay.isActive ? this.avplay.ended : this.video.ended;
+    }
+    get bufferingPercent() {
+        return this.avplay.isActive ? this.avplay.bufferingPercent : null;
+    }
+    private engine: TvPlayerEngine = 'auto';
+    private bufferSeconds: TvBufferSeconds = 5;
+    private displayRect?: AvPlayRect;
+    private avplay: SamsungAvPlaySession;
+    configure(options: {
+        engine?: TvPlayerEngine;
+        bufferSeconds?: TvBufferSeconds;
+    }) {
+        if (options.engine) this.engine = options.engine;
+        if (options.bufferSeconds) this.bufferSeconds = options.bufferSeconds;
+    }
+    updateDisplayRect(rect: AvPlayRect) {
+        this.displayRect = rect;
+        this.avplay.setDisplayRect(rect);
+    }
+    private shouldUseAvPlay() {
+        if (this.engine === 'html5') return false;
+        return hasSamsungAvPlay();
     }
     private confirmed = false;
     private completed = false;
@@ -54,6 +112,35 @@ export class NativePlayer {
         ) => void = failure,
         private onPlaying: (item: Media) => void = () => undefined
     ) {
+        this.avplay = new SamsungAvPlaySession({
+            onPlaying: () => {
+                if (!this.item) return;
+                this.confirmed = true;
+                if (this.opened) {
+                    tvLog().info(
+                        'player',
+                        `AVPlay playing after ${((Date.now() - this.opened) / 1000).toFixed(1)} s`
+                    );
+                    this.opened = 0;
+                }
+                this.onPlaying(this.item);
+                this.persist();
+            },
+            onTimeUpdate: () => {
+                this.changed();
+            },
+            onEnded: () => {
+                if (this.confirmed && this.item?.kind !== 'live') {
+                    this.completed = true;
+                }
+                this.persist();
+            },
+            onError: (message) => {
+                if (!this.item) return;
+                this.failure(message);
+            },
+            onChanged: () => this.changed(),
+        });
         this.handlers = {
             playing: () => {
                 const source = this.video.getAttribute('src')
@@ -129,6 +216,11 @@ export class NativePlayer {
     }
     private visibility = () => {
         this.persist();
+        if (this.avplay.isActive) {
+            if (document.hidden) this.avplay.suspend();
+            else this.avplay.restore();
+            return;
+        }
         if (document.hidden) this.video.pause();
     };
     async play(item: Media, playback: Playback, resume: number, revision = 0) {
@@ -146,6 +238,21 @@ export class NativePlayer {
         if (item.kind !== 'live' && Number.isFinite(resume) && resume > 0)
             this.startRestore(resume);
         this.confirmed = false;
+        if (this.shouldUseAvPlay()) {
+            const started = this.avplay.open(playback.url, {
+                isLive: item.kind === 'live',
+                resumeSeconds:
+                    item.kind !== 'live' && Number.isFinite(resume) && resume > 0
+                        ? resume
+                        : 0,
+                bufferSeconds: this.bufferSeconds,
+                rect: this.displayRect,
+            });
+            if (started) {
+                this.changed();
+                return;
+            }
+        }
         this.setSource(playback.url);
         this.video.load();
         try {
@@ -188,12 +295,8 @@ export class NativePlayer {
         const item = this.item;
         if (!item || !this.confirmed || this.restore || this.video.seeking)
             return;
-        const seconds = Number.isFinite(this.video.currentTime)
-            ? this.video.currentTime
-            : 0;
-        const duration = Number.isFinite(this.video.duration)
-            ? this.video.duration
-            : 0;
+        const seconds = this.currentTime;
+        const duration = this.duration;
         const progress: Progress = {
             item,
             seconds,
@@ -216,6 +319,9 @@ export class NativePlayer {
         this.item = undefined;
         this.confirmed = false;
         this.generation++;
+        if (this.avplay.isActive) {
+            this.avplay.stop();
+        }
         this.video.pause();
         this.video.removeAttribute('src');
         this.video
@@ -224,20 +330,28 @@ export class NativePlayer {
         this.video.load();
     }
     resume() {
+        if (this.avplay.isActive) {
+            this.avplay.resume();
+            return;
+        }
         if (this.restore?.failed) this.startRestore(this.restore.target);
         this.video
             .play()
             .catch(() => this.failure('Playback could not resume.'));
     }
     pause() {
+        if (this.avplay.isActive) {
+            this.avplay.pause();
+            return;
+        }
         this.video.pause();
     }
     toggle() {
-        if (this.video.paused) this.resume();
+        if (this.paused) this.resume();
         else this.pause();
     }
     seek(delta: number) {
-        this.seekTo(this.video.currentTime + delta);
+        this.seekTo(this.currentTime + delta);
     }
     seekTo(seconds: number) {
         if (
@@ -246,6 +360,10 @@ export class NativePlayer {
             !Number.isFinite(seconds)
         )
             return;
+        if (this.avplay.isActive) {
+            this.avplay.seekTo(seconds);
+            return;
+        }
         const target = Math.max(
             0,
             Number.isFinite(this.video.duration) && this.video.duration > 0

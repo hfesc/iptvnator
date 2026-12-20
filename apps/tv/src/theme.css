@@ -1060,6 +1060,21 @@ main.live-page {
     z-index: 3;
     background: #000;
 }
+.native-player.avplay {
+    background: transparent !important;
+}
+.avplay-object {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+}
+html.avplay-active,
+html.avplay-active body,
+html.avplay-active #root,
+html.avplay-active .tv-app {
+    background: transparent !important;
+}
 .native-player.preview {
     pointer-events: none;
 }

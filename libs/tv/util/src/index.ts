@@ -162,6 +162,9 @@ export interface SharedFavoriteEntry {
     /** Import never overwrites a concurrent explicit server choice. */
     importOnly?: boolean;
 }
+export type TvPlayerEngine = 'auto' | 'avplay' | 'html5';
+export type TvBufferSeconds = 2 | 5 | 10;
+
 export interface UserData {
     library?: LibrarySettings;
     sources: Source[];
@@ -189,6 +192,10 @@ export interface UserData {
     seriesAutoplay: boolean;
     /** Show the "Up next" card near an episode's end; same as desktop. */
     playerUpNextCard: boolean;
+    /** Video engine on TV: auto prefers Samsung AVPlay when available. */
+    playerEngine: TvPlayerEngine;
+    /** Initial buffer size in seconds for Samsung AVPlay. */
+    avplayBufferSeconds: TvBufferSeconds;
 }
 export const initialData = (): UserData => ({
     sources: [],
@@ -210,6 +217,8 @@ export const initialData = (): UserData => ({
     tmdb: { enabled: false, apiKey: '', language: 'en' },
     seriesAutoplay: true,
     playerUpNextCard: true,
+    playerEngine: 'auto',
+    avplayBufferSeconds: 5,
 });
 export const identity = (source: Source, kind: Kind, id: unknown) =>
     JSON.stringify([source.id, source.provider, kind, String(id)]);
@@ -308,6 +317,14 @@ export function hydrateUserData(saved: Partial<UserData>): UserData {
     data.tmdb = { ...initialData().tmdb, ...saved.tmdb };
     data.seriesAutoplay = saved.seriesAutoplay !== false;
     data.playerUpNextCard = saved.playerUpNextCard !== false;
+    data.playerEngine =
+        saved.playerEngine === 'avplay' || saved.playerEngine === 'html5'
+            ? saved.playerEngine
+            : 'auto';
+    data.avplayBufferSeconds =
+        saved.avplayBufferSeconds === 2 || saved.avplayBufferSeconds === 10
+            ? saved.avplayBufferSeconds
+            : 5;
     if (!saved.positions) {
         data.positions = {};
         data.history.forEach((progress) => {

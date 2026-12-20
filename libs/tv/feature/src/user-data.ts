@@ -94,6 +94,12 @@ export function useUserData(
             storage.current.close();
         };
     }, []);
+    useEffect(() => {
+        player.current?.configure({
+            engine: data.playerEngine,
+            bufferSeconds: data.avplayBufferSeconds,
+        });
+    }, [data.playerEngine, data.avplayBufferSeconds]);
     async function favorite(item: Media) {
         try {
             await update((d) => ({

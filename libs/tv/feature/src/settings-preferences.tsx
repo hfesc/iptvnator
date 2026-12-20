@@ -5,7 +5,12 @@ import type { TvModel } from './use-tv';
 
 type Toggle = 'epg' | 'seriesAutoplay' | 'playerUpNextCard';
 type Category = 'layout' | 'epg' | 'playback';
-type Values = Partial<Pick<UserData, 'layout' | Toggle>>;
+type Values = Partial<
+    Pick<
+        UserData,
+        'layout' | 'playerEngine' | 'avplayBufferSeconds' | Toggle
+    >
+>;
 
 const copy: Record<
     Category,
@@ -50,6 +55,12 @@ function toggleValues(
 
 function persistedValues(data: UserData, category: Category): Values {
     if (category === 'layout') return { layout: data.layout };
+    if (category === 'playback')
+        return {
+            ...toggleValues(category, (field) => data[field]),
+            playerEngine: data.playerEngine,
+            avplayBufferSeconds: data.avplayBufferSeconds,
+        };
     return toggleValues(category, (field) => data[field]);
 }
 
@@ -88,13 +99,31 @@ export function SettingsPreferences({
                               layout:
                                   draft.layout === 'shelf' ? 'shelf' : 'cinema',
                           }
-                        : {
-                              ...data,
-                              ...toggleValues(
-                                  category,
-                                  (field) => draft[field] === true
-                              ),
-                          }
+                        : category === 'playback'
+                          ? {
+                                ...data,
+                                ...toggleValues(
+                                    category,
+                                    (field) => draft[field] === true
+                                ),
+                                playerEngine:
+                                    draft.playerEngine === 'avplay' ||
+                                    draft.playerEngine === 'html5'
+                                        ? draft.playerEngine
+                                        : 'auto',
+                                avplayBufferSeconds:
+                                    draft.avplayBufferSeconds === 2 ||
+                                    draft.avplayBufferSeconds === 10
+                                        ? draft.avplayBufferSeconds
+                                        : 5,
+                            }
+                          : {
+                                ...data,
+                                ...toggleValues(
+                                    category,
+                                    (field) => draft[field] === true
+                                ),
+                            }
                 );
                 setSaved(true);
                 tv.setError('');
@@ -134,20 +163,84 @@ export function SettingsPreferences({
                     />
                 </label>
             ) : (
-                copy[category].toggles.map(({ field, label }) => (
-                    <label class="check" key={field}>
-                        <input
-                            type="checkbox"
-                            name={field}
-                            data-focus={`settings:${field}:value`}
-                            checked={values[field] === true}
-                            onChange={(event) =>
-                                change({ [field]: event.currentTarget.checked })
-                            }
-                        />
-                        {label}
-                    </label>
-                ))
+                <>
+                    {category === 'playback' ? (
+                        <>
+                            <label>
+                                Video player engine
+                                <TvSelect
+                                    label="Video player engine"
+                                    focusKey="settings:playerEngine:value"
+                                    value={String(values.playerEngine ?? 'auto')}
+                                    options={[
+                                        {
+                                            value: 'auto',
+                                            label: 'Auto (Samsung AVPlay)',
+                                        },
+                                        {
+                                            value: 'avplay',
+                                            label: 'Samsung AVPlay',
+                                        },
+                                        {
+                                            value: 'html5',
+                                            label: 'HTML5 <video>',
+                                        },
+                                    ]}
+                                    onChange={(next) =>
+                                        change({
+                                            playerEngine:
+                                                next === 'avplay' ||
+                                                next === 'html5'
+                                                    ? next
+                                                    : 'auto',
+                                        })
+                                    }
+                                />
+                            </label>
+                            <label>
+                                AVPlay buffer size
+                                <TvSelect
+                                    label="AVPlay buffer size"
+                                    focusKey="settings:avplayBufferSeconds:value"
+                                    value={String(
+                                        values.avplayBufferSeconds ?? 5
+                                    )}
+                                    options={[
+                                        { value: '2', label: 'Low · 2s' },
+                                        { value: '5', label: 'Medium · 5s' },
+                                        { value: '10', label: 'High · 10s' },
+                                    ]}
+                                    onChange={(next) =>
+                                        change({
+                                            avplayBufferSeconds:
+                                                next === '2'
+                                                    ? 2
+                                                    : next === '10'
+                                                      ? 10
+                                                      : 5,
+                                        })
+                                    }
+                                />
+                            </label>
+                        </>
+                    ) : null}
+                    {copy[category].toggles.map(({ field, label }) => (
+                        <label class="check" key={field}>
+                            <input
+                                type="checkbox"
+                                name={field}
+                                data-focus={`settings:${field}:value`}
+                                checked={values[field] === true}
+                                onChange={(event) =>
+                                    change({
+                                        [field]: event.currentTarget.checked,
+                                    })
+                                }
+                            />
+                            {label}
+                        </label>
+                    ))}
+                </>
             )}
             <button
                 class="primary"

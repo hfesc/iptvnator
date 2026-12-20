@@ -1,5 +1,6 @@
-import { useLayoutEffect } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { restoreFocus } from '@iptvnator/tv/ui';
+import { hasSamsungAvPlay } from '@iptvnator/tv/data-access';
 import type { RefObject } from 'preact';
 import type { VodSequence } from './use-vod-sequence';
 import { episodeCode, mediaTitle } from '@iptvnator/tv/util';
@@ -35,8 +36,45 @@ export function NativePlayerView({
     previousChannel: { play: () => void; pending: boolean };
 }) {
     const current = tv.playing;
-    const element = video.current;
+    const containerRef = useRef<HTMLDivElement>(null);
+    const activePlayer = tv.player.current;
+    const usingAvPlay = !!activePlayer?.usingAvPlay;
+    const isEnded = activePlayer?.ended ?? video.current?.ended ?? false;
+    const isPaused = activePlayer?.paused ?? video.current?.paused ?? true;
+    const currentTime =
+        activePlayer?.currentTime ?? video.current?.currentTime ?? 0;
+    const duration = activePlayer?.duration ?? video.current?.duration ?? 0;
+    const bufferingPercent = activePlayer?.bufferingPercent ?? null;
     const hasProgressWarning = !!tv.progressSaveNotice.message;
+    useLayoutEffect(() => {
+        if (!current || !hasSamsungAvPlay()) return;
+        const syncRect = () => {
+            if (tv.fullscreen) {
+                tv.player.current?.updateDisplayRect({
+                    x: 0,
+                    y: 0,
+                    width: 1920,
+                    height: 1080,
+                });
+                return;
+            }
+            const box = containerRef.current?.getBoundingClientRect();
+            const vw = window.innerWidth || 1920;
+            const vh = window.innerHeight || 1080;
+            if (!box || box.width <= 0 || box.height <= 0) return;
+            const scaleX = 1920 / vw;
+            const scaleY = 1080 / vh;
+            tv.player.current?.updateDisplayRect({
+                x: box.left * scaleX,
+                y: box.top * scaleY,
+                width: box.width * scaleX,
+                height: box.height * scaleY,
+            });
+        };
+        syncRect();
+        window.addEventListener('resize', syncRect);
+        return () => window.removeEventListener('resize', syncRect);
+    }, [current?.id, tv.fullscreen, usingAvPlay]);
     const upNext = useUpNext(
         tv,
         video,
@@ -47,7 +85,7 @@ export function NativePlayerView({
     );
     useLayoutEffect(() => {
         if (
-            !element?.ended ||
+            !isEnded ||
             !vod.next ||
             !tv.fullscreen ||
             isProgressSaveNoticeFocused()
@@ -63,7 +101,7 @@ export function NativePlayerView({
         return () => {
             owns = false;
         };
-    }, [element?.ended, vod.next?.id, tv.fullscreen]);
+    }, [isEnded, vod.next?.id, tv.fullscreen]);
     const sourceName =
         tv.data.sources.find((source) => source.id === current?.sourceId)
             ?.name ?? 'Source unavailable';
@@ -73,7 +111,7 @@ export function NativePlayerView({
             : 'LIVE';
     // Same action as the Play/Pause button: an ended title starts over.
     const togglePlayback = () =>
-        element?.ended && current && current.kind !== 'live'
+        isEnded && current && current.kind !== 'live'
             ? tv.startOver(current)
             : tv.player.current?.toggle();
     // The visible controls layer sits over the video and receives bare picture clicks.
@@ -90,11 +128,25 @@ export function NativePlayerView({
     };
     return (
         <div
-            class={`native-player ${tv.fullscreen ? 'fullscreen' : 'preview'}`}
+            ref={containerRef}
+            class={`native-player ${tv.fullscreen ? 'fullscreen' : 'preview'} ${usingAvPlay ? 'avplay' : ''}`}
             hidden={!current}
             onClick={clickPicture}
         >
-            <video ref={video} playsInline preload="metadata" />
+            <video
+                ref={video}
+                playsInline
+                preload="metadata"
+                hidden={usingAvPlay}
+            />
+            {hasSamsungAvPlay() ? (
+                <object
+                    id="av-player"
+                    type="application/avplayer"
+                    class="avplay-object"
+                    hidden={!usingAvPlay}
+                />
+            ) : null}
             {tv.fullscreen && upNext.card ? (
                 <UpNextCard
                     buttonRef={upNext.buttonRef}
@@ -164,7 +216,7 @@ export function NativePlayerView({
                         {current?.kind === 'episode' ? (
                             <p>{current.title}</p>
                         ) : null}
-                        {element?.ended && current?.kind === 'episode' ? (
+                        {isEnded && current?.kind === 'episode' ? (
                             <p role="status">
                                 Episode finished.{' '}
                                 {vod.next
@@ -186,7 +238,7 @@ export function NativePlayerView({
                         <div class="actions">
                             {vod.next ? (
                                 <button
-                                    class={element?.ended ? 'primary' : ''}
+                                    class={isEnded ? 'primary' : ''}
                                     data-focus="player-next"
                                     disabled={vod.activating}
                                     onClick={() => void vod.playNext()}
@@ -200,9 +252,9 @@ export function NativePlayerView({
                                 onFocus={controls.reveal}
                                 onClick={togglePlayback}
                             >
-                                {element?.ended && current?.kind !== 'live'
+                                {isEnded && current?.kind !== 'live'
                                     ? 'Watch again ▶'
-                                    : element?.paused
+                                    : isPaused
                                       ? 'Play ▶'
                                       : 'Pause Ⅱ'}
                             </button>
@@ -236,8 +288,8 @@ export function NativePlayerView({
                                         +10 sec
                                     </button>
                                     <span>
-                                        {time(element?.currentTime ?? 0)} /{' '}
-                                        {time(element?.duration ?? 0)}
+                                        {time(currentTime)} /{' '}
+                                        {time(duration)}
                                     </span>
                                 </>
                             ) : null}
@@ -269,11 +321,9 @@ export function NativePlayerView({
                                     type="range"
                                     min="0"
                                     max={
-                                        Number.isFinite(element?.duration)
-                                            ? (element?.duration ?? 0)
-                                            : 0
+                                        Number.isFinite(duration) ? duration : 0
                                     }
-                                    value={element?.currentTime ?? 0}
+                                    value={currentTime}
                                     onInput={(e) => {
                                         tv.player.current?.seekTo(
                                             Number(e.currentTarget.value)
@@ -281,6 +331,11 @@ export function NativePlayerView({
                                     }}
                                 />
                             </label>
+                        ) : null}
+                        {bufferingPercent !== null ? (
+                            <p role="status">
+                                Buffering (AVPlay)… {bufferingPercent}%
+                            </p>
                         ) : null}
                         {tv.player.current?.restoringPosition ? (
                             <p role="status">Restoring saved position…</p>

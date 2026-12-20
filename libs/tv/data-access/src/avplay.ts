@@ -1,0 +1,422 @@
+import type { TvBufferSeconds } from '@iptvnator/tv/util';
+import { tvLog } from './tv-log';
+
+export interface SamsungAvPlayListener {
+    onbufferingstart?: () => void;
+    onbufferingprogress?: (percent: number) => void;
+    onbufferingcomplete?: () => void;
+    oncurrentplaytime?: (currentTimeMs: number) => void;
+    onstreamcompleted?: () => void;
+    onevent?: (eventType: string, eventData: string) => void;
+    onerror?: (eventType: string) => void;
+    ondrmevent?: (drmEvent: string, drmData: unknown) => void;
+}
+
+export interface SamsungAvPlayApi {
+    open(url: string): void;
+    close(): void;
+    prepareAsync(
+        successCallback: () => void,
+        errorCallback?: (error: unknown) => void
+    ): void;
+    play(): void;
+    pause(): void;
+    stop(): void;
+    seekTo(
+        milliseconds: number,
+        successCallback?: () => void,
+        errorCallback?: (error: unknown) => void
+    ): void;
+    setDisplayRect(x: number, y: number, width: number, height: number): void;
+    setDisplayMethod?(method: string): void;
+    setBufferingParam?(
+        option: string,
+        unit: string,
+        amount: number
+    ): void;
+    setTimeoutForBuffering?(seconds: number): void;
+    setListener(listener: SamsungAvPlayListener): void;
+    getCurrentTime(): number;
+    getDuration(): number;
+    getState(): string;
+    suspend?(): void;
+    restore?(url?: string, resumeTime?: number, prepare?: boolean): void;
+}
+
+interface SamsungWebApis {
+    avplay?: SamsungAvPlayApi;
+}
+
+export function getSamsungAvPlay(): SamsungAvPlayApi | undefined {
+    if (typeof window === 'undefined') return undefined;
+    const webapis = (window as unknown as { webapis?: SamsungWebApis }).webapis;
+    return typeof webapis?.avplay?.open === 'function'
+        ? webapis.avplay
+        : undefined;
+}
+
+export function hasSamsungAvPlay(): boolean {
+    return !!getSamsungAvPlay();
+}
+
+export interface AvPlayRect {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
+export interface AvPlayCallbacks {
+    onPlaying: () => void;
+    onTimeUpdate: () => void;
+    onEnded: () => void;
+    onError: (message: string) => void;
+    onChanged: () => void;
+}
+
+/**
+ * Thin wrapper around Samsung Tizen `webapis.avplay`.
+ * Handles hardware display rect scaling (1920x1080), configurable initial/resume
+ * buffering, VOD resume/seek, and clean lifecycle teardown on channel switches.
+ */
+export class SamsungAvPlaySession {
+    currentTime = 0;
+    duration = 0;
+    paused = true;
+    ended = false;
+    bufferingPercent: number | null = null;
+    private active = false;
+    private generation = 0;
+    private rect: AvPlayRect = { x: 0, y: 0, width: 1920, height: 1080 };
+    private url = '';
+    private isLive = false;
+
+    constructor(private callbacks: AvPlayCallbacks) {}
+
+    get isActive() {
+        return this.active;
+    }
+
+    setDisplayRect(rect: AvPlayRect) {
+        this.rect = rect;
+        if (!this.active) return;
+        const avplay = getSamsungAvPlay();
+        if (!avplay) return;
+        try {
+            avplay.setDisplayRect(
+                Math.max(0, Math.round(rect.x)),
+                Math.max(0, Math.round(rect.y)),
+                Math.max(1, Math.round(rect.width)),
+                Math.max(1, Math.round(rect.height))
+            );
+        } catch {
+            // Display rect updates can throw before prepareAsync completes.
+        }
+    }
+
+    open(
+        url: string,
+        options: {
+            isLive: boolean;
+            resumeSeconds: number;
+            bufferSeconds: TvBufferSeconds;
+            rect?: AvPlayRect;
+        }
+    ): boolean {
+        const avplay = getSamsungAvPlay();
+        if (!avplay) return false;
+
+        this.stop();
+        const gen = ++this.generation;
+        this.url = url;
+        this.isLive = options.isLive;
+        this.currentTime = 0;
+        this.duration = 0;
+        this.paused = false;
+        this.ended = false;
+        this.bufferingPercent = 0;
+        if (options.rect) this.rect = options.rect;
+
+        try {
+            avplay.open(url);
+            this.active = true;
+            this.setAvPlayBodyClass(true);
+
+            try {
+                avplay.setDisplayRect(
+                    Math.max(0, Math.round(this.rect.x)),
+                    Math.max(0, Math.round(this.rect.y)),
+                    Math.max(1, Math.round(this.rect.width)),
+                    Math.max(1, Math.round(this.rect.height))
+                );
+            } catch {
+                // Retry once prepared.
+            }
+
+            try {
+                avplay.setDisplayMethod?.('PLAYER_DISPLAY_MODE_LETTER_BOX');
+            } catch {
+                // Optional on some Tizen models.
+            }
+
+            const playBuf = options.bufferSeconds;
+            const resumeBuf = Math.min(20, playBuf * 2);
+            try {
+                avplay.setBufferingParam?.(
+                    'PLAYER_BUFFER_FOR_PLAY',
+                    'PLAYER_BUFFER_SIZE_IN_SECOND',
+                    playBuf
+                );
+                avplay.setBufferingParam?.(
+                    'PLAYER_BUFFER_FOR_RESUME',
+                    'PLAYER_BUFFER_SIZE_IN_SECOND',
+                    resumeBuf
+                );
+                avplay.setTimeoutForBuffering?.(Math.max(15, playBuf * 3));
+            } catch {
+                tvLog().warn(
+                    'player',
+                    `AVPlay buffering params not supported for ${playBuf}s`
+                );
+            }
+
+            avplay.setListener({
+                onbufferingstart: () => {
+                    if (this.generation !== gen) return;
+                    this.bufferingPercent = 0;
+                    this.callbacks.onChanged();
+                },
+                onbufferingprogress: (percent: number) => {
+                    if (this.generation !== gen) return;
+                    this.bufferingPercent = Math.max(
+                        0,
+                        Math.min(100, Math.round(percent))
+                    );
+                    this.callbacks.onChanged();
+                },
+                onbufferingcomplete: () => {
+                    if (this.generation !== gen) return;
+                    this.bufferingPercent = null;
+                    this.callbacks.onChanged();
+                },
+                oncurrentplaytime: (currentTimeMs: number) => {
+                    if (this.generation !== gen) return;
+                    if (Number.isFinite(currentTimeMs) && currentTimeMs >= 0) {
+                        this.currentTime = currentTimeMs / 1000;
+                    }
+                    this.callbacks.onTimeUpdate();
+                },
+                onstreamcompleted: () => {
+                    if (this.generation !== gen) return;
+                    this.bufferingPercent = null;
+                    this.paused = true;
+                    this.ended = !this.isLive;
+                    try {
+                        avplay.stop();
+                    } catch {
+                        // Ignore already-stopped state.
+                    }
+                    this.callbacks.onEnded();
+                    this.callbacks.onChanged();
+                },
+                onerror: (eventType: string) => {
+                    if (this.generation !== gen) return;
+                    this.bufferingPercent = null;
+                    this.paused = true;
+                    tvLog().error('player', `AVPlay error: ${eventType}`);
+                    this.callbacks.onError(
+                        `Samsung AVPlay failed (${eventType}). Try switching to HTML5 player in Settings → Playback.`
+                    );
+                    this.callbacks.onChanged();
+                },
+            });
+
+            tvLog().info(
+                'player',
+                `AVPlay opening (${options.isLive ? 'live' : 'vod'}, buffer ${playBuf}s)`
+            );
+
+            avplay.prepareAsync(
+                () => {
+                    if (this.generation !== gen) return;
+                    try {
+                        avplay.setDisplayRect(
+                            Math.max(0, Math.round(this.rect.x)),
+                            Math.max(0, Math.round(this.rect.y)),
+                            Math.max(1, Math.round(this.rect.width)),
+                            Math.max(1, Math.round(this.rect.height))
+                        );
+                    } catch {
+                        // Ignore if rect already applied.
+                    }
+                    try {
+                        const durMs = avplay.getDuration();
+                        this.duration =
+                            Number.isFinite(durMs) && durMs > 0
+                                ? durMs / 1000
+                                : 0;
+                    } catch {
+                        this.duration = 0;
+                    }
+                    if (
+                        !options.isLive &&
+                        Number.isFinite(options.resumeSeconds) &&
+                        options.resumeSeconds > 0
+                    ) {
+                        try {
+                            avplay.seekTo(
+                                Math.round(options.resumeSeconds * 1000)
+                            );
+                            this.currentTime = options.resumeSeconds;
+                        } catch {
+                            // Seek may be unsupported on some streams.
+                        }
+                    }
+                    try {
+                        avplay.play();
+                        this.paused = false;
+                        this.bufferingPercent = null;
+                        this.callbacks.onPlaying();
+                        this.callbacks.onChanged();
+                    } catch (err) {
+                        tvLog().error(
+                            'player',
+                            `AVPlay play() failed: ${String(err)}`
+                        );
+                        this.callbacks.onError(
+                            'Samsung AVPlay could not start playback.'
+                        );
+                    }
+                },
+                (err: unknown) => {
+                    if (this.generation !== gen) return;
+                    this.bufferingPercent = null;
+                    this.paused = true;
+                    tvLog().error(
+                        'player',
+                        `AVPlay prepareAsync failed: ${String(err)}`
+                    );
+                    this.callbacks.onError(
+                        'Samsung AVPlay could not prepare this stream. Check network or switch to HTML5 in Settings → Playback.'
+                    );
+                    this.callbacks.onChanged();
+                }
+            );
+            this.callbacks.onChanged();
+            return true;
+        } catch (err) {
+            tvLog().error('player', `AVPlay open failed: ${String(err)}`);
+            this.stop();
+            return false;
+        }
+    }
+
+    pause() {
+        const avplay = getSamsungAvPlay();
+        if (!avplay || !this.active) return;
+        try {
+            if (avplay.getState() === 'PLAYING') {
+                avplay.pause();
+                this.paused = true;
+                this.callbacks.onChanged();
+            }
+        } catch {
+            // Ignore state transition error.
+        }
+    }
+
+    resume() {
+        const avplay = getSamsungAvPlay();
+        if (!avplay || !this.active) return;
+        try {
+            const state = avplay.getState();
+            if (state === 'PAUSED' || state === 'READY') {
+                avplay.play();
+                this.paused = false;
+                this.callbacks.onChanged();
+            }
+        } catch {
+            this.callbacks.onError('Samsung AVPlay could not resume playback.');
+        }
+    }
+
+    seekTo(seconds: number) {
+        const avplay = getSamsungAvPlay();
+        if (!avplay || !this.active || this.isLive || !Number.isFinite(seconds))
+            return;
+        const target = Math.max(
+            0,
+            this.duration > 0 ? Math.min(this.duration, seconds) : seconds
+        );
+        try {
+            avplay.seekTo(Math.round(target * 1000));
+            this.currentTime = target;
+            this.ended = false;
+            this.callbacks.onChanged();
+        } catch {
+            this.callbacks.onError(
+                'This stream is not ready to seek. Try again after playback starts.'
+            );
+        }
+    }
+
+    suspend() {
+        const avplay = getSamsungAvPlay();
+        if (!avplay || !this.active) return;
+        try {
+            avplay.suspend?.();
+            this.paused = true;
+        } catch {
+            this.pause();
+        }
+    }
+
+    restore() {
+        const avplay = getSamsungAvPlay();
+        if (!avplay || !this.active || !this.url) return;
+        try {
+            avplay.restore?.(
+                this.url,
+                this.isLive ? 0 : Math.round(this.currentTime * 1000),
+                true
+            );
+            this.paused = false;
+            this.callbacks.onChanged();
+        } catch {
+            this.resume();
+        }
+    }
+
+    stop() {
+        this.generation++;
+        this.bufferingPercent = null;
+        this.paused = true;
+        this.ended = false;
+        this.currentTime = 0;
+        this.duration = 0;
+        const wasActive = this.active;
+        this.active = false;
+        this.url = '';
+        if (wasActive) this.setAvPlayBodyClass(false);
+        const avplay = getSamsungAvPlay();
+        if (!avplay) return;
+        try {
+            const state = avplay.getState();
+            if (state && state !== 'NONE' && state !== 'IDLE') {
+                avplay.stop();
+            }
+        } catch {
+            // Ignore stop on uninitialized player.
+        }
+        try {
+            avplay.close();
+        } catch {
+            // Ignore close on uninitialized player.
+        }
+    }
+
+    private setAvPlayBodyClass(enabled: boolean) {
+        if (typeof document === 'undefined') return;
+        document.documentElement.classList.toggle('avplay-active', enabled);
+    }
+}
