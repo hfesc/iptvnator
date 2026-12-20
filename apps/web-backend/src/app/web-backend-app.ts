@@ -1,6 +1,7 @@
 import { hostedJsonReply } from './hosted-json-reply';
 import type { HostedIngressState } from './hosted-ingress';
 import { mountTvSetup } from './tv-setup/pairing-router';
+import { mountTvConfigPage } from './tv-config-page';
 import cors from 'cors';
 import express, { Express, Request, Response } from 'express';
 import { ProviderTargetRegistry } from './provider-target-registry';
@@ -163,6 +164,7 @@ export function createWebBackendApp(
     });
 
     mountTvSetup(app, corsMiddleware, options.accessToken ?? null);
+    mountTvConfigPage(app);
 
     mountServerStorage(app, {
         corsMiddleware,
