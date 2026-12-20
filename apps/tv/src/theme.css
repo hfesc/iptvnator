@@ -1420,17 +1420,58 @@ html.avplay-active .tv-app {
     right: 0;
     top: 0;
     bottom: 0;
-    background: linear-gradient(#0009, transparent 30%, transparent 45%, #000e);
+    background: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0.85) 0%,
+        rgba(0, 0, 0, 0.15) 26%,
+        rgba(0, 0, 0, 0.1) 52%,
+        rgba(0, 0, 0, 0.94) 100%
+    );
     padding: var(--tv-safe-y) var(--tv-safe-x);
 }
 .player-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 20px;
 }
-.player-top > span {
-    font-size: var(--tv-type-eyebrow);
-    letter-spacing: var(--tv-tracking-eyebrow);
+.player-top-badges {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+.player-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(229, 9, 20, 0.9);
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+}
+.player-meta-pill {
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 700;
+}
+.player-tech-hud {
+    position: absolute;
+    top: 120px;
+    right: var(--tv-safe-x);
+    padding: 18px 22px;
+    border-radius: 12px;
+    background: rgba(14, 14, 14, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    font-size: 19px;
+    line-height: 1.5;
+    min-width: 340px;
 }
 .player-bottom {
     position: absolute;
@@ -1439,8 +1480,38 @@ html.avplay-active .tv-app {
     right: var(--tv-safe-x);
 }
 .player-bottom h1 {
-    font-family: var(--tv-font-serif);
-    font-size: var(--tv-type-title);
+    font-family: var(--tv-font-sans);
+    font-size: 44px;
+    font-weight: 800;
+    margin-bottom: 6px;
+}
+.player-scrubber {
+    margin: 14px 0 18px;
+}
+.player-scrubber-times {
+    display: flex;
+    justify-content: space-between;
+    font-size: 20px;
+    color: var(--tv-muted);
+    margin-bottom: 6px;
+}
+.player-scrubber input[type='range'] {
+    accent-color: var(--tv-accent);
+    height: 10px;
+}
+.player-pro-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+}
+.player-pro-bar button {
+    background: rgba(255, 255, 255, 0.12);
+    min-height: 54px;
+    padding: 8px 18px;
+    font-size: 20px;
+    border-radius: 8px;
 }
 .player-bottom .seek {
     margin: var(--tv-space-3) 0 0;

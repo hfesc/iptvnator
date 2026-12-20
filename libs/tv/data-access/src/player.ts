@@ -348,6 +348,23 @@ export class NativePlayer {
             )
         );
     }
+    setDisplayMode(mode: 'fit' | 'fill' | 'stretch') {
+        if (this.avplay.isActive) {
+            this.avplay.setDisplayMode(mode);
+        }
+        this.video.style.objectFit =
+            mode === 'fill' ? 'cover' : mode === 'stretch' ? 'fill' : 'contain';
+    }
+    setPlaybackRate(rate: number) {
+        if (this.avplay.isActive) {
+            this.avplay.setSpeed(rate);
+        }
+        try {
+            this.video.playbackRate = rate;
+        } catch {
+            // Ignore unsupported playbackRate
+        }
+    }
     stop() {
         this.persist();
         this.cancelRestore();

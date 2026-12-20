@@ -249,8 +249,10 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                 <HomeSourceStatus actions={homeActions} />
                 {metadata.failed ? (
                     <div class="metadata-notice" role="status">
-                        TMDB is unavailable. Showing provider information.
-                        <button onClick={metadata.retry}>Retry metadata</button>
+                        {tvText(tv.data.language, 'app.tmdbUnavailable')}
+                        <button onClick={metadata.retry}>
+                            {tvText(tv.data.language, 'app.retryMetadata')}
+                        </button>
                     </div>
                 ) : null}
                 <ConnectionAlerts
@@ -274,7 +276,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                 ) : null}
                 {tv.busy ? (
                     <div class="loading" role="status">
-                        Connecting to your source…
+                        {tvText(tv.data.language, 'app.connecting')}
                     </div>
                 ) : null}
                 {r.view === 'home' ? (

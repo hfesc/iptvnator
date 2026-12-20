@@ -178,8 +178,20 @@ export function SettingsPreferences({
     };
     return (
         <form class="source-form" onSubmit={save}>
-            <h2>{copy[category].title}</h2>
-            <p class="muted">{copy[category].description}</p>
+            <h2>
+                {category === 'layout'
+                    ? tvText(tv.data.language, 'settings.appearance')
+                    : category === 'epg'
+                      ? tvText(tv.data.language, 'settings.epg')
+                      : tvText(tv.data.language, 'settings.playback')}
+            </h2>
+            <p class="muted">
+                {category === 'layout'
+                    ? tvText(tv.data.language, 'settings.appearanceDesc')
+                    : category === 'epg'
+                      ? tvText(tv.data.language, 'settings.epgDesc')
+                      : tvText(tv.data.language, 'settings.playbackDesc')}
+            </p>
             {category === 'layout' ? (
                 <>
                     <label>
@@ -229,9 +241,12 @@ export function SettingsPreferences({
                     {category === 'playback' ? (
                         <>
                             <label>
-                                Video player engine
+                                {tvText(tv.data.language, 'settings.playerEngine')}
                                 <TvSelect
-                                    label="Video player engine"
+                                    label={tvText(
+                                        tv.data.language,
+                                        'settings.playerEngine'
+                                    )}
                                     focusKey="settings:playerEngine:value"
                                     value={String(values.playerEngine ?? 'auto')}
                                     options={[
@@ -260,17 +275,38 @@ export function SettingsPreferences({
                                 />
                             </label>
                             <label>
-                                AVPlay buffer size
+                                {tvText(tv.data.language, 'settings.bufferSize')}
                                 <TvSelect
-                                    label="AVPlay buffer size"
+                                    label={tvText(
+                                        tv.data.language,
+                                        'settings.bufferSize'
+                                    )}
                                     focusKey="settings:avplayBufferSeconds:value"
                                     value={String(
                                         values.avplayBufferSeconds ?? 5
                                     )}
                                     options={[
-                                        { value: '2', label: 'Low · 2s' },
-                                        { value: '5', label: 'Medium · 5s' },
-                                        { value: '10', label: 'High · 10s' },
+                                        {
+                                            value: '2',
+                                            label: tvText(
+                                                tv.data.language,
+                                                'settings.bufferLow'
+                                            ),
+                                        },
+                                        {
+                                            value: '5',
+                                            label: tvText(
+                                                tv.data.language,
+                                                'settings.bufferMedium'
+                                            ),
+                                        },
+                                        {
+                                            value: '10',
+                                            label: tvText(
+                                                tv.data.language,
+                                                'settings.bufferHigh'
+                                            ),
+                                        },
                                     ]}
                                     onChange={(next) =>
                                         change({
@@ -344,22 +380,38 @@ export function SettingsPreferences({
                             </label>
                         </>
                     ) : null}
-                    {copy[category].toggles.map(({ field, label }) => (
-                        <label class="check" key={field}>
-                            <input
-                                type="checkbox"
-                                name={field}
-                                data-focus={`settings:${field}:value`}
-                                checked={values[field] === true}
-                                onChange={(event) =>
-                                    change({
-                                        [field]: event.currentTarget.checked,
-                                    })
-                                }
-                            />
-                            {label}
-                        </label>
-                    ))}
+                    {copy[category].toggles.map(({ field, label }) => {
+                        const toggleLabel =
+                            field === 'epg'
+                                ? tvText(tv.data.language, 'settings.epgShow')
+                                : field === 'seriesAutoplay'
+                                  ? tvText(
+                                        tv.data.language,
+                                        'settings.autoplayNext'
+                                    )
+                                  : field === 'playerUpNextCard'
+                                    ? tvText(
+                                          tv.data.language,
+                                          'settings.upNextCard'
+                                      )
+                                    : label;
+                        return (
+                            <label class="check" key={field}>
+                                <input
+                                    type="checkbox"
+                                    name={field}
+                                    data-focus={`settings:${field}:value`}
+                                    checked={values[field] === true}
+                                    onChange={(event) =>
+                                        change({
+                                            [field]: event.currentTarget.checked,
+                                        })
+                                    }
+                                />
+                                {toggleLabel}
+                            </label>
+                        );
+                    })}
                 </>
             )}
             <button

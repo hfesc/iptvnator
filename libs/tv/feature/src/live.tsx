@@ -1,4 +1,4 @@
-import { isBackKey } from '@iptvnator/tv/util';
+import { isBackKey, tvText } from '@iptvnator/tv/util';
 import { LiveChannels } from './live-channels';
 import { useLiveBrowse } from './use-live-browse';
 import { useEffect, useRef } from 'preact/hooks';
@@ -48,14 +48,19 @@ export function Live({
                             }}
                             aria-label="Open fullscreen"
                         >
-                            Fullscreen ↗
+                            {tvText(tv.data.language, 'live.fullscreen')}
                         </button>
                     ) : (
-                        <span>Select a channel to start preview</span>
+                        <span>
+                            {tvText(tv.data.language, 'live.selectPreview')}
+                        </span>
                     )}
                 </div>
                 <div class="section-title">
-                    <h2>{selected?.title ?? 'Programme guide'}</h2>
+                    <h2>
+                        {selected?.title ??
+                            tvText(tv.data.language, 'live.guide')}
+                    </h2>
                     <p class="muted source-name">
                         {
                             tv.data.sources.find(
@@ -65,14 +70,14 @@ export function Live({
                     </p>
                     <div class="actions">
                         <button data-focus="live-grid-guide" onClick={openGrid}>
-                            TV Guide
+                            {tvText(tv.data.language, 'live.tvGuide')}
                         </button>
                         <button
                             data-focus="live-expand-guide"
                             onClick={openGuide}
                             disabled={!selected}
                         >
-                            Expand guide ↗
+                            {tvText(tv.data.language, 'live.expandGuide')}
                         </button>
                         {selected ? (
                             <button
@@ -80,8 +85,11 @@ export function Live({
                                 onClick={() => tv.favorite(selected)}
                             >
                                 {tv.isFavorite(selected)
-                                    ? '♥ Saved'
-                                    : '♡ Save channel'}
+                                    ? tvText(tv.data.language, 'player.saved')
+                                    : tvText(
+                                          tv.data.language,
+                                          'live.saveChannel'
+                                      )}
                             </button>
                         ) : null}
                     </div>

@@ -10,6 +10,7 @@ import {
     getMediaVariants,
     mediaTitle,
     parseTitleVariant,
+    tvText,
     watchLabel,
     watchState,
     resumeLabel,
@@ -134,7 +135,13 @@ export function Detail({
                     )}
                 </div>
                 <div>
-                    <span class="eyebrow">{item.kind.toUpperCase()}</span>
+                    <span class="eyebrow">
+                        {item.kind === 'series'
+                            ? tvText(tv.data.language, 'detail.series')
+                            : item.kind === 'episode'
+                              ? tvText(tv.data.language, 'detail.episode')
+                              : tvText(tv.data.language, 'detail.movie')}
+                    </span>
                     <h1>{mediaTitle(item)}</h1>
                     {item.kind === 'episode' ? (
                         <div class="muted">
@@ -209,7 +216,7 @@ export function Detail({
                         key={item.id}
                         text={
                             item.description ||
-                            'Your provider has not supplied a description for this title.'
+                            tvText(tv.data.language, 'detail.noSynopsis')
                         }
                     />
                     {item.kind !== 'series' ? (
@@ -251,7 +258,7 @@ export function Detail({
                                 data-focus="detail-start-over"
                                 onClick={() => tv.startOver(item)}
                             >
-                                ↺ Start over
+                                {tvText(tv.data.language, 'detail.startOver')}
                             </button>
                         ) : null}
                         <button
@@ -260,7 +267,9 @@ export function Detail({
                             aria-pressed={saved}
                             onClick={() => tv.favorite(item)}
                         >
-                            {saved ? '♥ Saved' : '♡ Add to favorites'}
+                            {saved
+                                ? tvText(tv.data.language, 'player.saved')
+                                : tvText(tv.data.language, 'detail.addFavorite')}
                         </button>
                         {options ? (
                             <MoreActions
@@ -288,11 +297,11 @@ export function Detail({
             {item.kind === 'series' ? (
                 <section class="detail-episodes">
                     <div class="section-title">
-                        <h2>Episodes</h2>
+                        <h2>{tvText(tv.data.language, 'detail.episodes')}</h2>
                         <label>
-                            Season
+                            {tvText(tv.data.language, 'detail.season')}
                             <TvSelect
-                                label="Season"
+                                label={tvText(tv.data.language, 'detail.season')}
                                 value={String(currentSeason)}
                                 options={seasons.map((s) => ({
                                     value: String(s),

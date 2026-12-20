@@ -57,6 +57,7 @@ export function Home({
                 sourceName={feature.item ? sourceName(feature.item) : undefined}
                 detailsBusy={detailsBusy}
                 compact={tv.data.layout === 'shelf'}
+                language={lang}
             />
             {history.length ? (
                 <section>
@@ -171,6 +172,7 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                     open={(item) => tv.open(item)}
                     select={() => undefined}
                     compact={tv.data.layout === 'shelf'}
+                    language={lang}
                 />
             ) : null}
             {isBrowseTab && quickCategories.length > 0 ? (
@@ -236,10 +238,10 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
             ) : null}
             <div class="catalog-filters">
                 <label>
-                    Search this source
+                    {tvText(lang, 'catalog.search')}
                     <input
                         type="search"
-                        aria-label="Search this source"
+                        aria-label={tvText(lang, 'catalog.search')}
                         value={r.query}
                         onInput={(e) =>
                             tv.setRoute({
@@ -252,14 +254,14 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                 </label>
                 {r.view === 'search' ? (
                     <label>
-                        Content
+                        {tvText(lang, 'catalog.content')}
                         <TvSelect
-                            label="Content type"
+                            label={tvText(lang, 'catalog.content')}
                             value={r.kind}
                             options={[
-                                { value: 'movie', label: 'Movies' },
-                                { value: 'series', label: 'Series' },
-                                { value: 'live', label: 'Live TV' },
+                                { value: 'movie', label: tvText(lang, 'nav.movies') },
+                                { value: 'series', label: tvText(lang, 'nav.series') },
+                                { value: 'live', label: tvText(lang, 'nav.live') },
                             ]}
                             onChange={(value) =>
                                 tv.setRoute({
@@ -273,12 +275,12 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                     </label>
                 ) : null}
                 <label>
-                    Category
+                    {tvText(lang, 'catalog.category')}
                     <TvSelect
-                        label="Category"
+                        label={tvText(lang, 'catalog.category')}
                         value={r.category}
                         options={[
-                            { value: '', label: 'All categories' },
+                            { value: '', label: tvText(lang, 'catalog.allCategories') },
                             ...tv.catalog.categories.map((c) => ({
                                 value: c.id,
                                 label: c.name,
@@ -307,9 +309,7 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                 render={(item) => <Poster item={item} open={tv.open} />}
             />
             {!tv.busy && !list.length ? (
-                <Empty>
-                    No titles in this category. Try another category or search.
-                </Empty>
+                <Empty>{tvText(lang, 'catalog.empty')}</Empty>
             ) : null}
         </>
     );

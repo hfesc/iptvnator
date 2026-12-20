@@ -1,9 +1,11 @@
 import {
     mediaTitle,
     progressLabel,
+    tvText,
     watchState,
     type Media,
     type Progress,
+    type TvLanguage,
 } from '@iptvnator/tv/util';
 export function Hero({
     item,
@@ -16,6 +18,7 @@ export function Hero({
     select,
     compact = false,
     detailsBusy = false,
+    language = 'pt-BR',
 }: {
     item?: Media;
     sourceName?: string;
@@ -27,6 +30,7 @@ export function Hero({
     select: (index: number) => void;
     compact?: boolean;
     detailsBusy?: boolean;
+    language?: TvLanguage;
 }) {
     return (
         <section
@@ -36,10 +40,10 @@ export function Hero({
             <div class="hero-copy">
                 <span class="eyebrow">
                     {progress
-                        ? 'PICK UP WHERE YOU LEFT OFF'
-                        : 'YOUR OWN CINEMA'}
+                        ? tvText(language, 'hero.resumeEyebrow')
+                        : tvText(language, 'hero.cinemaEyebrow')}
                 </span>
-                <h1>{item ? mediaTitle(item) : 'Make yourself at home.'}</h1>
+                <h1>{item ? mediaTitle(item) : tvText(language, 'hero.welcome')}</h1>
                 {sourceName ? (
                     <span class="home-source-name">{sourceName}</span>
                 ) : null}
@@ -63,11 +67,11 @@ export function Hero({
                             ) : null}
                             <span>
                                 {progress.item.kind === 'live'
-                                    ? 'Live TV'
+                                    ? tvText(language, 'nav.live')
                                     : watchState(progress) === 'unwatched'
-                                      ? 'Next episode'
+                                      ? tvText(language, 'hero.nextEpisode')
                                       : watchState(progress) === 'watched'
-                                        ? 'Watched'
+                                        ? tvText(language, 'hero.watched')
                                         : progressLabel(progress)}
                             </span>
                         </span>
@@ -77,7 +81,7 @@ export function Hero({
                     // something to continue, so the rail fits on screen.
                     <p>
                         {item?.description ||
-                            'Live television, films and stories from your own sources. Pick something worth staying in for.'}
+                            tvText(language, 'hero.defaultDesc')}
                     </p>
                 )}
                 {item ? (
@@ -89,9 +93,9 @@ export function Hero({
                                 onClick={() => play(progress.item)}
                             >
                                 {watchState(progress) === 'in-progress'
-                                    ? 'Continue watching'
-                                    : 'Next episode'}{' '}
-                                ▷
+                                    ? tvText(language, 'hero.continue')
+                                    : tvText(language, 'hero.nextEpisode')}{' '}
+                                ▶
                             </button>
                         ) : null}
                         <button
@@ -101,10 +105,10 @@ export function Hero({
                             onClick={() => open(item)}
                         >
                             {detailsBusy
-                                ? 'Finding series…'
+                                ? tvText(language, 'hero.findingSeries')
                                 : progress
-                                  ? 'Details →'
-                                  : 'Explore title →'}
+                                  ? tvText(language, 'hero.details')
+                                  : tvText(language, 'hero.explore')}
                         </button>
                     </div>
                 ) : null}

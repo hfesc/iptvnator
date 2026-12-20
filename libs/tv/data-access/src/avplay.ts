@@ -42,6 +42,7 @@ export interface SamsungAvPlayApi {
     ): void;
     setDisplayRect(x: number, y: number, width: number, height: number): void;
     setDisplayMethod?(method: string): void;
+    setSpeed?(speed: number): void;
     setBufferingParam?(
         option: string,
         unit: string,
@@ -132,6 +133,32 @@ export class SamsungAvPlaySession {
             );
         } catch {
             // Display rect updates can throw before prepareAsync completes.
+        }
+    }
+
+    setDisplayMode(mode: 'fit' | 'fill' | 'stretch') {
+        const avplay = getSamsungAvPlay();
+        if (!this.active || !avplay?.setDisplayMethod) return;
+        const method =
+            mode === 'fill'
+                ? 'PLAYER_DISPLAY_MODE_CROPPED_FULL'
+                : mode === 'stretch'
+                  ? 'PLAYER_DISPLAY_MODE_FULL_SCREEN'
+                  : 'PLAYER_DISPLAY_MODE_LETTER_BOX';
+        try {
+            avplay.setDisplayMethod(method);
+        } catch {
+            // Ignore unsupported display mode on older firmware
+        }
+    }
+
+    setSpeed(rate: number) {
+        const avplay = getSamsungAvPlay();
+        if (!this.active || this.isLive || !avplay?.setSpeed) return;
+        try {
+            avplay.setSpeed(rate);
+        } catch {
+            // Ignore unsupported speed
         }
     }
 

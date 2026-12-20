@@ -10,6 +10,7 @@ import {
     SettingsMemory,
     useSettingsNavigation,
 } from './settings-navigation';
+import { tvText, type TvMessageKey } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 import { About, type TvBuildInfo } from './about';
 import { Diagnostics } from './diagnostics';
@@ -33,7 +34,9 @@ export function Settings({
             onKeyDown={navigation.onKeyDown}
         >
             <div class="settings-toolbar">
-                <p class="muted">Choose a category to adjust settings.</p>
+                <p class="muted">
+                    {tvText(tv.data.language, 'settings.chooseCategory')}
+                </p>
                 <PhoneSetup
                     tv={tv}
                     purpose="settings"
@@ -61,8 +64,18 @@ export function Settings({
                             onFocus={() => navigation.select(id)}
                             onClick={() => navigation.select(id)}
                         >
-                            <span id={`settings-label-${id}`}>{title}</span>
-                            <small>{subtitle}</small>
+                            <span id={`settings-label-${id}`}>
+                                {tvText(
+                                    tv.data.language,
+                                    `settings.cat.${id}` as TvMessageKey
+                                ) || title}
+                            </span>
+                            <small>
+                                {tvText(
+                                    tv.data.language,
+                                    `settings.cat.${id}Desc` as TvMessageKey
+                                ) || subtitle}
+                            </small>
                         </button>
                     ))}
                 </div>
