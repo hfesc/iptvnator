@@ -1,17 +1,21 @@
 import { Empty, TvSelect, TvDescription } from '@iptvnator/tv/ui';
 import { TvModel } from './use-tv';
-import { TvMetadata } from '@iptvnator/tv/data-access';
-import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { TvMetadata, backendUrl } from '@iptvnator/tv/data-access';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import { EpisodeRail } from './episode-rail';
 import { MoreActions, WatchOptions, WatchStatus } from './watch-actions';
 import {
+    extractMediaRating,
+    getMediaVariants,
     mediaTitle,
+    parseTitleVariant,
     watchLabel,
     watchState,
     resumeLabel,
     seriesAction,
     episodeCode,
+    type Media,
 } from '@iptvnator/tv/util';
 import { MetadataCredits } from './metadata-credits';
 import { MetadataChips } from './metadata-chips';
@@ -30,6 +34,56 @@ export function Detail({
     selectSeason: (season: number) => void;
 }) {
     const item = tv.selected ?? tv.route.item;
+    const [extRatings, setExtRatings] = useState<{
+        imdb?: string;
+        rottenTomatoes?: string;
+        metacritic?: string;
+    } | null>(null);
+    useEffect(() => {
+        setExtRatings(null);
+        const lib = tv.data.library;
+        if (!item || !lib?.url || (item.kind !== 'movie' && item.kind !== 'series'))
+            return;
+        const abort = new AbortController();
+        const clean = parseTitleVariant(item.title).cleanTitle;
+        const qs = new URLSearchParams({
+            title: clean,
+            ...(item.year ? { year: item.year } : {}),
+            kind: item.kind,
+        });
+        const base = backendUrl(lib.url);
+        void fetch(`${base}/v1/ratings?${qs.toString()}`, {
+            signal: abort.signal,
+            headers: lib.token ? { Authorization: `Bearer ${lib.token}` } : {},
+        })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => {
+                if (!abort.signal.aborted && data) setExtRatings(data);
+            })
+            .catch(() => undefined);
+        return () => abort.abort();
+    }, [item?.id, tv.data.library?.url]);
+    const variants: Media[] = (() => {
+        if (!item) return [];
+        const embedded = getMediaVariants(item);
+        if (embedded.length > 1) return embedded;
+        const targetKey = parseTitleVariant(item.title).normalizedKey;
+        const pool = [...tv.catalog.items, ...tv.home];
+        const seen = new Set<string>([item.id]);
+        const matches: Media[] = [item];
+        for (const candidate of pool) {
+            if (
+                candidate.kind === item.kind &&
+                !seen.has(candidate.id) &&
+                parseTitleVariant(candidate.title).normalizedKey === targetKey
+            ) {
+                seen.add(candidate.id);
+                matches.push(candidate);
+            }
+        }
+        return matches.length > 1 ? matches : [];
+    })();
+    const itemRating = item ? extractMediaRating(item) : undefined;
     const seasons = Array.from(
         new Set(tv.episodes.map((e) => e.season ?? 1))
     ).sort((a, b) => a - b);
@@ -89,6 +143,68 @@ export function Detail({
                         </div>
                     ) : null}
                     <MetadataChips item={item} />
+                    {itemRating ||
+                    extRatings?.imdb ||
+                    extRatings?.rottenTomatoes ||
+                    extRatings?.metacritic ? (
+                        <div class="external-ratings" aria-label="Ratings">
+                            {extRatings?.imdb ? (
+                                <span class="rating-pill rating-imdb">
+                                    IMDb {extRatings.imdb}
+                                </span>
+                            ) : itemRating ? (
+                                <span class="rating-pill rating-imdb">
+                                    ★ {itemRating.toFixed(1)}
+                                </span>
+                            ) : null}
+                            {extRatings?.rottenTomatoes ? (
+                                <span class="rating-pill rating-rt">
+                                    🍅 {extRatings.rottenTomatoes}
+                                </span>
+                            ) : null}
+                            {extRatings?.metacritic ? (
+                                <span class="rating-pill rating-mc">
+                                    MC {extRatings.metacritic}
+                                </span>
+                            ) : null}
+                        </div>
+                    ) : null}
+                    {variants.length > 1 ? (
+                        <div
+                            class="variant-selector"
+                            role="group"
+                            aria-label="Versões disponíveis"
+                            data-tv-horizontal
+                        >
+                            <span class="variant-heading">Versão:</span>
+                            {variants.map((v) => {
+                                const label =
+                                    (typeof v.raw?.['__variantLabel'] ===
+                                        'string' &&
+                                        v.raw['__variantLabel']) ||
+                                    parseTitleVariant(v.title).label;
+                                const active = v.id === item.id;
+                                return (
+                                    <button
+                                        key={v.id}
+                                        class="variant-btn"
+                                        aria-pressed={active ? 'true' : 'false'}
+                                        onClick={() =>
+                                            tv.open({
+                                                ...v,
+                                                raw: {
+                                                    ...v.raw,
+                                                    __variants: variants,
+                                                },
+                                            })
+                                        }
+                                    >
+                                        {label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    ) : null}
                     <TvDescription
                         key={item.id}
                         text={

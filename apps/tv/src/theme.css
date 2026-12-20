@@ -161,29 +161,52 @@ aside:focus-within {
     box-shadow: 24px 0 60px rgba(0, 0, 0, 0.8);
 }
 .wordmark {
+    display: flex;
+    align-items: center;
     font-size: 30px;
     font-weight: 900;
     letter-spacing: -0.04em;
-    padding: 0 10px;
+    padding: 0 6px;
     margin-bottom: var(--tv-space-4);
     color: var(--tv-accent);
     white-space: nowrap;
     overflow: hidden;
+    min-height: 52px;
 }
-.wordmark span {
+.wordmark-short {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background: var(--tv-accent);
+    color: #ffffff;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    flex-shrink: 0;
+}
+.wordmark-full {
+    display: none;
+    margin-left: 8px;
+}
+aside:hover .wordmark-short,
+aside:focus-within .wordmark-short {
+    display: none;
+}
+aside:hover .wordmark-full,
+aside:focus-within .wordmark-full {
+    display: inline-block;
+}
+.wordmark-full span {
     color: var(--tv-text);
 }
-.wordmark small {
+.wordmark-full small {
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.16em;
     margin-top: 4px;
-    opacity: 0;
-    transition: opacity 0.15s ease-out;
-}
-aside:hover .wordmark small,
-aside:focus-within .wordmark small {
-    opacity: 1;
 }
 nav {
     display: flex;
@@ -273,19 +296,19 @@ main {
     color: var(--tv-muted);
     font-size: var(--tv-type-meta);
     font-weight: 600;
-    padding: 10px 24px;
-    min-height: 54px;
-    border-radius: 999px;
+    padding: 10px 22px;
+    min-height: 52px;
+    border-radius: 6px 6px 0 0;
     white-space: nowrap;
 }
 .top-nav-tab:hover {
     color: var(--tv-text);
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.06);
 }
 .top-nav-tab[aria-current='page'] {
     color: var(--tv-text);
     font-weight: 800;
-    background: rgba(255, 255, 255, 0.1);
+    background: transparent;
 }
 .top-nav-utils {
     display: flex;
@@ -634,14 +657,85 @@ header .tv-select {
 .poster-art small {
     position: absolute;
     z-index: 2;
-    bottom: 12px;
-    left: 12px;
-    background: rgba(20, 20, 20, 0.9);
+    bottom: 10px;
+    left: 10px;
+    background: rgba(20, 20, 20, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.18);
     padding: 3px 9px;
     border-radius: 4px;
-    font-size: var(--tv-type-eyebrow);
-    letter-spacing: 0.08em;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
     color: var(--tv-text);
+}
+.poster-rating {
+    position: absolute;
+    z-index: 2;
+    top: 10px;
+    right: 10px;
+    background: rgba(14, 14, 14, 0.88);
+    border: 1px solid rgba(245, 197, 24, 0.55);
+    color: #f5c518;
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 17px;
+    font-weight: 800;
+}
+.external-ratings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 18px;
+}
+.rating-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 14px;
+    border-radius: 6px;
+    font-size: 20px;
+    font-weight: 800;
+}
+.rating-imdb {
+    background: rgba(245, 197, 24, 0.18);
+    border: 1px solid rgba(245, 197, 24, 0.55);
+    color: #f5c518;
+}
+.rating-rt {
+    background: rgba(250, 50, 10, 0.18);
+    border: 1px solid rgba(250, 50, 10, 0.55);
+    color: #ff6b4a;
+}
+.rating-mc {
+    background: rgba(102, 204, 51, 0.18);
+    border: 1px solid rgba(102, 204, 51, 0.55);
+    color: #86efac;
+}
+.variant-selector {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 22px;
+}
+.variant-heading {
+    color: var(--tv-muted);
+    font-size: var(--tv-type-meta);
+    font-weight: 600;
+    margin-right: 4px;
+}
+.variant-btn {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--tv-text);
+    min-height: 50px;
+    padding: 8px 20px;
+    border-radius: 8px;
+    font-size: var(--tv-type-eyebrow);
+    font-weight: 700;
+}
+.variant-btn[aria-pressed='true'] {
+    background: var(--tv-accent);
+    color: #ffffff;
+    box-shadow: none;
 }
 .poster-card > strong,
 .resume-card > strong {

@@ -23,6 +23,7 @@ import {
 import { createProfilesRouter } from './profiles-router';
 import { createCalendarRouter } from './calendar-router';
 import { createHostBenchmarkRouter } from './host-benchmark-router';
+import { createRatingsRouter } from './ratings-router';
 import { createTmdbTransferRouter } from '../tmdb-transfer/tmdb-transfer-router';
 
 export const DEFAULT_MAX_DOCUMENT_BYTES = 64 * 1024 * 1024;
@@ -154,6 +155,7 @@ export function mountServerStorage(
         app.use('/v1', createUserStateRouter(options.storage));
         app.use('/v1', createCalendarRouter(options.storage));
         app.use('/v1', createHostBenchmarkRouter());
+        app.use('/v1', createRatingsRouter(options.storage));
     }
     app.use('/v1', storageErrorHandler());
 }

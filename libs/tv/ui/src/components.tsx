@@ -1,5 +1,9 @@
 import { ChannelCard } from './channel-card';
-import { Media } from '@iptvnator/tv/util';
+import {
+    extractMediaRating,
+    getMediaVariantBadge,
+    Media,
+} from '@iptvnator/tv/util';
 export * from './focus';
 export function Poster({
     item,
@@ -26,6 +30,8 @@ export function Poster({
                 {...attributes}
             />
         );
+    const rating = extractMediaRating(item);
+    const variantBadge = getMediaVariantBadge(item);
     return (
         <button
             {...attributes}
@@ -45,18 +51,17 @@ export function Poster({
                     />
                 ) : null}
                 <span class="poster-fallback">{item.title}</span>
-                <small>
-                    {item.kind === 'series'
-                        ? 'SERIES'
-                        : item.kind === 'episode'
-                          ? 'EPISODE'
-                          : 'FILM'}
-                </small>
+                {rating ? (
+                    <span class="poster-rating" aria-label={`Rating ${rating}`}>
+                        ★ {rating.toFixed(1)}
+                    </span>
+                ) : null}
+                {variantBadge ? <small>{variantBadge}</small> : null}
             </span>
             <strong>{item.title}</strong>
             <span class="muted">
                 {sourceName ??
-                    (saved ? '♥ Saved' : item.year || 'From your source')}
+                    (saved ? '♥ Saved' : item.year || '')}
             </span>
         </button>
     );

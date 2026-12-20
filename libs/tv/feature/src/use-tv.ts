@@ -89,7 +89,16 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         if (!data.sources.length) {
             setRoute({ ...firstRoute(), view: 'sources' });
             restoreFocus('nav:sources');
-        } else restoreFocus('nav:home');
+        } else if (
+            data.library?.url &&
+            data.library?.instanceId &&
+            !data.autoSelectLastProfile
+        ) {
+            setRoute({ ...firstRoute(), view: 'profiles' });
+            restoreFocus(`profile:${data.activeProfileId}`, 'nav:profiles');
+        } else {
+            restoreFocus('top-nav:home', 'nav:home');
+        }
     }, [storageReady]);
     const recovery = useReconnect({
         key: connectionKey,

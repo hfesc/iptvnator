@@ -10,7 +10,12 @@ import {
     VirtualCollection,
     Poster,
 } from '@iptvnator/tv/ui';
-import { mediaTitle, Media, tvText } from '@iptvnator/tv/util';
+import {
+    mediaTitle,
+    Media,
+    tvText,
+    unifyMediaVariants,
+} from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
 import { ViewingCard } from './viewing-card';
 import { buildCatalogShowcaseRails, buildHomeRails } from './curated-rails';
@@ -139,7 +144,11 @@ export function Home({
 }
 export function CatalogScreen({ tv }: { tv: TvModel }) {
     const r = tv.route;
-    const list = tv.catalog.items;
+    const rawList = tv.catalog.items;
+    const list =
+        r.kind === 'movie' || r.kind === 'series'
+            ? unifyMediaVariants(rawList)
+            : rawList;
     const lang = tv.data.language;
     const isBrowseTab = r.view === 'movies' || r.view === 'series';
     const showShowcase =
@@ -150,10 +159,20 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
     const showcaseRails = showShowcase
         ? buildCatalogShowcaseRails(r.kind as 'movie' | 'series', list, lang)
         : [];
+    const heroItem = showShowcase ? (showcaseRails[0]?.items[0] ?? list[0]) : undefined;
     const quickCategories = tv.catalog.categories.slice(0, 12);
 
     return (
         <>
+            {heroItem ? (
+                <Hero
+                    item={heroItem}
+                    play={(item) => tv.open(item)}
+                    open={(item) => tv.open(item)}
+                    select={() => undefined}
+                    compact={tv.data.layout === 'shelf'}
+                />
+            ) : null}
             {isBrowseTab && quickCategories.length > 0 ? (
                 <div
                     class="category-chips"

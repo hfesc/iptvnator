@@ -19,6 +19,8 @@ export interface SyncedTvSettings {
     avplayBufferSeconds?: TvBufferSeconds;
     listProfile?: ListProfile;
     liveFormat?: LiveStreamFormat;
+    autoSelectLastProfile?: boolean;
+    omdbApiKey?: string;
     updatedAt?: number;
 }
 
@@ -43,6 +45,8 @@ export function extractSyncedSettings(data: UserData): SyncedTvSettings {
         avplayBufferSeconds: data.avplayBufferSeconds,
         listProfile: data.listProfile,
         liveFormat: data.liveFormat,
+        autoSelectLastProfile: data.autoSelectLastProfile,
+        omdbApiKey: data.omdbApiKey,
         updatedAt: Date.now(),
     };
 }
@@ -99,6 +103,12 @@ export function applySyncedSettings(
         remote.liveFormat === 'm3u8' ||
         remote.liveFormat === 'ts'
             ? { liveFormat: remote.liveFormat }
+            : {}),
+        ...(typeof remote.autoSelectLastProfile === 'boolean'
+            ? { autoSelectLastProfile: remote.autoSelectLastProfile }
+            : {}),
+        ...(typeof remote.omdbApiKey === 'string'
+            ? { omdbApiKey: remote.omdbApiKey }
             : {}),
     };
 }

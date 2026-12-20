@@ -149,10 +149,11 @@ const TV_CONFIG_HTML = `<!DOCTYPE html>
         <label class="check"><input type="checkbox" id="epg" /> Mostrar guia de TV (EPG)</label>
         <label class="check"><input type="checkbox" id="seriesAutoplay" /> Autoplay próximo episódio</label>
         <label class="check"><input type="checkbox" id="playerUpNextCard" /> Cartão "A seguir"</label>
+        <label class="check"><input type="checkbox" id="autoSelectLastProfile" /> Entrar direto no último perfil ao abrir a TV</label>
       </div>
 
       <hr style="border:0;border-top:1px solid var(--line);margin:20px 0" />
-      <h2 style="font-size:16px">TMDB (Capas HD, Hero Billboard e Calendário de Séries)</h2>
+      <h2 style="font-size:16px">TMDB &amp; Notas (IMDb / Rotten Tomatoes / Metacritic)</h2>
       <div class="grid" style="margin-top:12px">
         <label>Chave API do TMDB (v3 ou Read Access Token)
           <input id="tmdbApiKey" type="text" placeholder="Cole sua chave TMDB aqui" autocomplete="off" />
@@ -162,6 +163,9 @@ const TV_CONFIG_HTML = `<!DOCTYPE html>
             <option value="pt-BR">Português (pt-BR)</option>
             <option value="en">English (en)</option>
           </select>
+        </label>
+        <label>Chave OMDb API (IMDb · Rotten Tomatoes · Metacritic)
+          <input id="omdbApiKey" type="text" placeholder="Opcional (omdbapi.com)" autocomplete="off" />
         </label>
       </div>
       <div class="checks">
@@ -196,6 +200,16 @@ const TV_CONFIG_HTML = `<!DOCTYPE html>
         <button id="addProfileBtn">Criar perfil</button>
         <span id="profileStatus" class="status"></span>
       </div>
+    </section>
+
+    <section class="card">
+      <h2>Calendário de Séries (Trakt.tv)</h2>
+      <p class="sub">Configure o pareamento do Trakt.tv por aqui (muito mais fácil que pelo controle remoto da TV).</p>
+      <div class="row" style="margin-top:0">
+        <button id="traktBtn">Conectar Trakt.tv (Gerar Código)</button>
+        <span id="traktStatus" class="status"></span>
+      </div>
+      <div id="traktBox" class="hidden" style="margin-top:14px;padding:14px;background:var(--bg);border-radius:8px;border:1px solid var(--line)"></div>
     </section>
 
     <section class="card">
@@ -276,9 +290,11 @@ async function loadSettings() {
   $('epg').checked = s.epg !== false;
   $('seriesAutoplay').checked = s.seriesAutoplay !== false;
   $('playerUpNextCard').checked = s.playerUpNextCard !== false;
+  $('autoSelectLastProfile').checked = Boolean(s.autoSelectLastProfile);
   $('tmdbEnabled').checked = Boolean(s.tmdb && s.tmdb.enabled);
   $('tmdbApiKey').value = (s.tmdb && s.tmdb.apiKey) || '';
   $('tmdbLanguage').value = (s.tmdb && s.tmdb.language) || 'pt-BR';
+  $('omdbApiKey').value = s.omdbApiKey || '';
 }
 
 async function saveSettings() {
@@ -294,6 +310,8 @@ async function saveSettings() {
     epg: $('epg').checked,
     seriesAutoplay: $('seriesAutoplay').checked,
     playerUpNextCard: $('playerUpNextCard').checked,
+    autoSelectLastProfile: $('autoSelectLastProfile').checked,
+    omdbApiKey: $('omdbApiKey').value.trim(),
     tmdb: {
       enabled: $('tmdbEnabled').checked,
       apiKey: $('tmdbApiKey').value.trim(),
@@ -403,10 +421,52 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+async function startTrakt() {
+  $('traktStatus').className = 'status';
+  $('traktStatus').textContent = 'Gerando código…';
+  try {
+    const res = await fetch('/api/v1/calendar/trakt/device-code', {
+      method: 'POST',
+      headers: apiHeaders(true),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    $('traktStatus').className = 'status ok';
+    $('traktStatus').textContent = 'Aguardando autorização…';
+    $('traktBox').classList.remove('hidden');
+    $('traktBox').innerHTML =
+      'Acesse <a style="color:#fff" target="_blank" href="' + escapeHtml(data.verification_url) + '">' +
+      escapeHtml(data.verification_url) + '</a> e digite o código: <strong style="font-size:22px;color:#e50914;margin-left:8px">' +
+      escapeHtml(data.user_code) + '</strong>';
+    const intervalMs = Math.max(5, data.interval || 5) * 1000;
+    const poll = setInterval(async () => {
+      const p = await fetch('/api/v1/calendar/trakt/poll', {
+        method: 'POST',
+        headers: apiHeaders(true),
+        body: JSON.stringify({ device_code: data.device_code }),
+      });
+      const st = await p.json().catch(() => ({}));
+      if (st.status === 'connected') {
+        clearInterval(poll);
+        $('traktStatus').className = 'status ok';
+        $('traktStatus').textContent = 'Trakt.tv conectado ✓';
+      } else if (st.status === 'expired') {
+        clearInterval(poll);
+        $('traktStatus').className = 'status err';
+        $('traktStatus').textContent = 'Código expirado. Tente novamente.';
+      }
+    }, intervalMs);
+  } catch (err) {
+    $('traktStatus').className = 'status err';
+    $('traktStatus').textContent = err.message || 'Trakt indisponível';
+  }
+}
+
 $('connectBtn').addEventListener('click', connect);
 $('saveSettingsBtn').addEventListener('click', saveSettings);
 $('addProfileBtn').addEventListener('click', addProfile);
 $('benchBtn').addEventListener('click', runBenchmark);
+$('traktBtn').addEventListener('click', startTrakt);
 
 if (token) {
   $('tokenInput').value = token;

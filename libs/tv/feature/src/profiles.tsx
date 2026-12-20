@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import {
+    extractSyncedSettings,
     fetchServerProfiles,
+    pushSyncedSettings,
     unlockServerProfile,
     type TvProfile,
 } from '@iptvnator/tv/data-access';
+import { restoreFocus } from '@iptvnator/tv/ui';
 import { tvText } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 
@@ -29,8 +32,15 @@ export function ProfilesScreen({ tv }: { tv: TvModel }) {
             abort.signal
         ).then((snap) => {
             if (abort.signal.aborted) return;
-            setProfiles(snap?.profiles ?? []);
+            const list = snap?.profiles ?? [];
+            setProfiles(list);
             setLoading(false);
+            if (list.length) {
+                const initial =
+                    list.find((p) => p.id === tv.data.activeProfileId) ??
+                    list[0];
+                restoreFocus(`profile:${initial.id}`, 'nav:profiles');
+            }
         });
         return () => abort.abort();
     }, [lib?.url, lib?.token, lib?.instanceId]);
@@ -146,6 +156,38 @@ export function ProfilesScreen({ tv }: { tv: TvModel }) {
                     })}
                 </div>
             )}
+            {lib?.url && !selectedPinProfile ? (
+                <label class="check" style="margin-top: 28px;">
+                    <input
+                        type="checkbox"
+                        checked={tv.data.autoSelectLastProfile}
+                        data-focus="profiles:auto-select"
+                        onChange={(event) => {
+                            const checked = event.currentTarget.checked;
+                            void tv
+                                .update((d) => ({
+                                    ...d,
+                                    autoSelectLastProfile: checked,
+                                }))
+                                .then(() => {
+                                    if (lib?.url) {
+                                        void pushSyncedSettings(
+                                            lib.url,
+                                            lib.token,
+                                            extractSyncedSettings({
+                                                ...tv.data,
+                                                autoSelectLastProfile: checked,
+                                            })
+                                        );
+                                    }
+                                });
+                        }}
+                    />
+                    {lang === 'en'
+                        ? 'Auto-enter last selected profile on startup'
+                        : 'Entrar direto no último perfil selecionado ao abrir'}
+                </label>
+            ) : null}
         </section>
     );
 }

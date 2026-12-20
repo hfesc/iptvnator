@@ -1,4 +1,9 @@
-import { type Media, type TvLanguage, tvText } from '@iptvnator/tv/util';
+import {
+    type Media,
+    type TvLanguage,
+    tvText,
+    unifyMediaVariants,
+} from '@iptvnator/tv/util';
 
 export interface CuratedRail {
     id: string;
@@ -131,8 +136,8 @@ export function buildHomeRails(params: {
     language?: TvLanguage;
 }): CuratedRail[] {
     const { home, favorites, language } = params;
-    const movies = home.filter((m) => m.kind === 'movie');
-    const series = home.filter((m) => m.kind === 'series');
+    const movies = unifyMediaVariants(home.filter((m) => m.kind === 'movie'));
+    const series = unifyMediaVariants(home.filter((m) => m.kind === 'series'));
     const live = home.filter((m) => m.kind === 'live');
 
     const popularMovies = pickPopular(movies, 16);
@@ -208,13 +213,14 @@ export function buildCatalogShowcaseRails(
     items: Media[],
     language?: TvLanguage
 ): CuratedRail[] {
-    if (items.length < 4) return [];
-    const popular = pickPopular(items, 14);
+    const unified = unifyMediaVariants(items);
+    if (unified.length < 4) return [];
+    const popular = pickPopular(unified, 14);
     const popularTop = new Set(popular.slice(0, 4).map((m) => m.id));
-    const recent = pickNewAdded(items, 20)
+    const recent = pickNewAdded(unified, 20)
         .filter((m) => !popularTop.has(m.id))
         .slice(0, 14);
-    const releases = pickLatestReleases(items, 14);
+    const releases = pickLatestReleases(unified, 14);
 
     const rails: CuratedRail[] = [
         {

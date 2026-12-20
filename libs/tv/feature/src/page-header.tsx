@@ -39,6 +39,14 @@ export function PageHeader({
             : ['movies', 'series', 'search', 'live'].includes(view)
               ? tv.catalog.total
               : undefined;
+    const isPrimaryTab =
+        view === 'home' ||
+        view === 'live' ||
+        view === 'movies' ||
+        view === 'series';
+    if (isPrimaryTab && !sync) {
+        return null;
+    }
     return (
         <header class={`page-header${sync ? ' has-sync' : ''}`}>
             {view === 'detail' || view === 'person' ? (

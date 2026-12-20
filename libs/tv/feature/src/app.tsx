@@ -106,13 +106,22 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
         vod.lists,
         vod.revision
     );
-    const cinematic = r.view === 'home' || r.view === 'detail';
+    const cinematic =
+        r.view === 'home' ||
+        r.view === 'detail' ||
+        ((r.view === 'movies' || r.view === 'series') &&
+            !r.query &&
+            !r.category);
+    const catalogHeroItem =
+        (r.view === 'movies' || r.view === 'series') && !r.query && !r.category
+            ? tv.catalog.items[0]
+            : undefined;
     const metadata = useMetadata(
         r.view === 'detail'
             ? tv.selected
             : r.view === 'home'
               ? feature.item
-              : undefined,
+              : catalogHeroItem,
         tv.data.tmdb
     );
     const display = {
@@ -171,7 +180,10 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
             ) : null}
             <aside hidden={tv.fullscreen || !tv.storageReady}>
                 <div class="wordmark">
-                    ip<span>tv</span>nator<small>TV EDITION</small>
+                    <span class="wordmark-short" aria-hidden="true">TV</span>
+                    <span class="wordmark-full">
+                        ip<span>tv</span>nator<small>TV EDITION</small>
+                    </span>
                 </div>
                 <nav aria-label="Main navigation">
                     {mainNavigation.map(([view, label]) => {

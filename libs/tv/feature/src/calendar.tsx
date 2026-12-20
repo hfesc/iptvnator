@@ -6,6 +6,7 @@ import {
     type CalendarEpisodeItem,
     type TraktDeviceCode,
 } from '@iptvnator/tv/data-access';
+import { restoreFocus } from '@iptvnator/tv/ui';
 import { tvText } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 
@@ -19,6 +20,10 @@ export function CalendarScreen({ tv }: { tv: TvModel }) {
     const [traktCode, setTraktCode] = useState<TraktDeviceCode | null>(null);
     const [traktMessage, setTraktMessage] = useState('');
     const [refreshKey, setRefreshKey] = useState(0);
+
+    useEffect(() => {
+        restoreFocus('calendar:refresh', 'nav:calendar');
+    }, []);
 
     useEffect(() => {
         if (!lib?.url) return;

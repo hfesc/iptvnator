@@ -8,6 +8,14 @@ import {
     CatalogSortPreferences,
     normalizeCatalogSort,
 } from './catalog-sort';
+export {
+    extractMediaRating,
+    getMediaVariantBadge,
+    getMediaVariants,
+    parseTitleVariant,
+    unifyMediaVariants,
+    type ParsedVariant,
+} from './title-variants';
 import type { CatalogSync } from './catalog-sync';
 export type Kind = 'live' | 'movie' | 'series' | 'episode';
 export type Provider = 'xtream' | 'stalker' | 'm3u';
@@ -216,6 +224,10 @@ export interface UserData {
     listProfile: ListProfile;
     /** Default live stream format preference (applies to Server Library sources too). */
     liveFormat: LiveStreamFormat;
+    /** Skip profile picker on startup and open last active profile directly. */
+    autoSelectLastProfile: boolean;
+    /** Optional OMDb API key for IMDb / Rotten Tomatoes / Metacritic ratings. */
+    omdbApiKey: string;
 }
 export const initialData = (): UserData => ({
     sources: [],
@@ -244,6 +256,8 @@ export const initialData = (): UserData => ({
     activeProfileName: '',
     listProfile: 'optimized',
     liveFormat: 'auto',
+    autoSelectLastProfile: false,
+    omdbApiKey: '',
 });
 export const identity = (source: Source, kind: Kind, id: unknown) =>
     JSON.stringify([source.id, source.provider, kind, String(id)]);
@@ -365,6 +379,9 @@ export function hydrateUserData(saved: Partial<UserData>): UserData {
         saved.liveFormat === 'm3u8' || saved.liveFormat === 'ts'
             ? saved.liveFormat
             : 'auto';
+    data.autoSelectLastProfile = saved.autoSelectLastProfile === true;
+    data.omdbApiKey =
+        typeof saved.omdbApiKey === 'string' ? saved.omdbApiKey : '';
     if (!saved.positions) {
         data.positions = {};
         data.history.forEach((progress) => {
