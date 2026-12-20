@@ -7,6 +7,7 @@ import { useLiveBrowse } from './use-live-browse';
 import { useVodSequence } from './use-vod-sequence';
 import { useHomeFeature } from './use-home-feature';
 import { PageHeader } from './page-header';
+import { TopNav } from './top-nav';
 import { Favorites } from './favorites';
 import { History } from './history';
 import { usePlayerControls } from './player-controls';
@@ -195,7 +196,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                                 <span class="nav-icon" aria-hidden="true">
                                     <TvIcon name={view} />
                                 </span>
-                                {textLabel}
+                                <span class="nav-label">{textLabel}</span>
                             </button>
                         );
                     })}
@@ -225,6 +226,13 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                 }
             >
                 {cinematic ? <Backdrop item={metadata.item} /> : null}
+                <TopNav
+                    tv={tv}
+                    onNavigate={(view) => {
+                        homeActions.leave();
+                        tv.navigate(view);
+                    }}
+                />
                 <PageHeader tv={tv} cancelOpening={homeActions.leave} />
                 <HomeSourceStatus actions={homeActions} />
                 {metadata.failed ? (

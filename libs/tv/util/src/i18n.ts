@@ -91,6 +91,22 @@ const ptBR = {
     'calendar.traktCodeHint': 'Acesse trakt.tv/activate e digite o código:',
     'calendar.traktWaiting': 'Aguardando autorização no Trakt.tv…',
     'calendar.noLibrary': 'Conecte-se à Server Library em Configurações para usar o Calendário.',
+
+    // Curated Rails
+    'rails.continueWatching': 'Continuar assistindo',
+    'rails.popularMovies': 'Filmes populares',
+    'rails.newMovies': 'Novidades em filmes',
+    'rails.popularSeries': 'Séries populares',
+    'rails.newSeries': 'Novidades em séries',
+    'rails.releases': 'Lançamentos',
+    'rails.popular': 'Em alta',
+    'rails.newAdded': 'Recém-adicionados',
+    'rails.savedMovies': 'Minha lista · Filmes',
+    'rails.savedSeries': 'Minha lista · Séries',
+    'rails.favoriteChannels': 'Canais favoritos',
+    'rails.liveNow': 'TV ao vivo agora',
+    'rails.allCategories': 'Todas',
+    'rails.browseAll': 'Explorar catálogo completo',
 } as const;
 
 export type TvMessageKey = keyof typeof ptBR;
@@ -181,6 +197,21 @@ const en: Record<TvMessageKey, string> = {
     'calendar.traktCodeHint': 'Visit trakt.tv/activate and enter code:',
     'calendar.traktWaiting': 'Waiting for Trakt.tv authorization…',
     'calendar.noLibrary': 'Connect to a Server Library in Settings to use Calendar.',
+
+    'rails.continueWatching': 'Continue watching',
+    'rails.popularMovies': 'Popular movies',
+    'rails.newMovies': 'New movies',
+    'rails.popularSeries': 'Popular series',
+    'rails.newSeries': 'New series',
+    'rails.releases': 'Latest releases',
+    'rails.popular': 'Trending & Popular',
+    'rails.newAdded': 'Recently added',
+    'rails.savedMovies': 'My list · Movies',
+    'rails.savedSeries': 'My list · Series',
+    'rails.favoriteChannels': 'Favorite channels',
+    'rails.liveNow': 'Live TV now',
+    'rails.allCategories': 'All',
+    'rails.browseAll': 'Browse full catalog',
 };
 
 export function tvText(

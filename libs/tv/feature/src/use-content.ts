@@ -93,8 +93,15 @@ export function useContent(
                 const lists = await Promise.all(
                     (['movie', 'series', 'live'] as Kind[]).map((kind) =>
                         client
-                            .catalog(kind, '', 0, '', job.signal)
-                            .then((c) => c.items.slice(0, 12))
+                            .catalog(
+                                kind,
+                                '',
+                                0,
+                                '',
+                                job.signal,
+                                kind === 'live' ? 'provider' : 'recent'
+                            )
+                            .then((c) => c.items.slice(0, 60))
                             .catch((error: unknown) => {
                                 failures.push(error);
                                 return [];

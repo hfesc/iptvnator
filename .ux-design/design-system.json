@@ -1,0 +1,57 @@
+{
+  "name": "IPTVnator TV — Netflix Cinema",
+  "version": "1.0.0",
+  "target": "1920x1080 10-foot Samsung Tizen TV",
+  "tokens": {
+    "color": {
+      "bg": "#141414",
+      "bgElevated": "#181818",
+      "surface": "#1f1f1f",
+      "control": "#2b2b2b",
+      "controlHover": "#3a3a3a",
+      "text": "#ffffff",
+      "muted": "#b3b3b3",
+      "accent": "#e50914",
+      "accentHover": "#f40612",
+      "onAccent": "#ffffff",
+      "focusRing": "#ffffff",
+      "focusFill": "#ffffff",
+      "focusText": "#141414",
+      "live": "#e50914",
+      "line": "#2f2f2f"
+    },
+    "typography": {
+      "sans": "'Helvetica Neue', 'Segoe UI', Arial, sans-serif",
+      "display": "76px",
+      "title": "52px",
+      "heading": "30px",
+      "body": "26px",
+      "meta": "23px",
+      "eyebrow": "22px"
+    },
+    "layout": {
+      "railCollapsedWidth": "84px",
+      "railExpandedWidth": "248px",
+      "safeX": "56px",
+      "safeY": "36px",
+      "cardGap": "24px",
+      "rowGap": "48px",
+      "focusScale": 1.08,
+      "focusWidth": "4px"
+    }
+  },
+  "navigation": {
+    "topTabs": ["home", "live", "movies", "series"],
+    "curatedRails": [
+      "continue-watching",
+      "popular-movies",
+      "new-movies",
+      "popular-series",
+      "new-series",
+      "saved-movies",
+      "saved-series",
+      "favorite-channels",
+      "live-now"
+    ]
+  }
+}

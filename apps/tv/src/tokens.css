@@ -1,34 +1,36 @@
 /*
- * TV design tokens for a 1920×1080 canvas viewed from about three metres.
- * Type: nothing below 22px; serif only for content and channel titles.
- * Spacing: 8px base, 64×48 safe area, one left content edge.
- * Colour: mint marks focus and progress only (see focus.css).
+ * Netflix TV Cinema design tokens for a 1920×1080 canvas viewed from ~3 metres.
+ * Type: clean sans-serif, nothing below 22px on 1080p TV.
+ * Palette: #141414 cinema charcoal, #1F1F1F elevated cards, #E50914 brand/live/progress,
+ *          #FFFFFF high-contrast 10-foot focus ring.
  */
 :root {
     /* Colour */
-    --tv-bg: #0b0f0e;
-    --tv-surface: #141c19;
-    --tv-control: #202c28;
-    --tv-control-hover: #2a3a34;
-    --tv-text: #eef3f1;
-    --tv-muted: #b9c6c1;
-    --tv-accent: #8fe3c4;
-    --tv-on-accent: #0b2117;
-    --tv-live: #e5484d;
-    --tv-line: #2a3832;
-    --tv-scroll-thumb: #526b5c;
-    --app-focus-ring-color: var(--tv-accent);
+    --tv-bg: #141414;
+    --tv-surface: #1f1f1f;
+    --tv-control: #2b2b2b;
+    --tv-control-hover: #3a3a3a;
+    --tv-text: #ffffff;
+    --tv-muted: #b3b3b3;
+    --tv-accent: #e50914;
+    --tv-on-accent: #ffffff;
+    --tv-focus-fill: #ffffff;
+    --tv-focus-text: #141414;
+    --tv-live: #e50914;
+    --tv-line: #2f2f2f;
+    --tv-scroll-thumb: #4a4a4a;
+    --app-focus-ring-color: #ffffff;
 
     /* Type families */
-    --tv-font-sans: 'Trebuchet MS', sans-serif;
-    --tv-font-serif: Georgia, serif;
+    --tv-font-sans: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif;
+    --tv-font-serif: 'Helvetica Neue', 'Segoe UI', Arial, sans-serif;
 
     /* Type scale */
-    --tv-type-display: 88px;
-    --tv-type-title: 56px;
-    --tv-type-heading: 32px;
-    --tv-type-body: 28px;
-    --tv-type-meta: 24px;
+    --tv-type-display: 78px;
+    --tv-type-title: 52px;
+    --tv-type-heading: 30px;
+    --tv-type-body: 26px;
+    --tv-type-meta: 23px;
     --tv-type-eyebrow: 22px;
     --tv-tracking-eyebrow: 0.14em;
 
@@ -41,44 +43,43 @@
     --tv-space-6: 48px;
     --tv-space-7: 56px;
     --tv-space-8: 64px;
-    --tv-safe-x: 64px;
-    --tv-safe-y: 48px;
-    --tv-row-gap: 56px;
-    --tv-card-gap: 32px;
+    --tv-safe-x: 56px;
+    --tv-safe-y: 36px;
+    --tv-row-gap: 48px;
+    --tv-card-gap: 24px;
 
     /* Controls */
-    --tv-control-height: 72px;
-    --tv-control-radius: 14px;
-    --tv-list-row: 96px;
+    --tv-control-height: 68px;
+    --tv-control-radius: 10px;
+    --tv-list-row: 92px;
 
     /* Focus */
-    --tv-focus-width: 5px;
-    --tv-focus-offset: 5px;
+    --tv-focus-width: 4px;
+    --tv-focus-offset: 4px;
     --tv-focus-reach: 10px;
-    --tv-focus-scale: 1.06;
+    --tv-focus-scale: 1.08;
     --tv-selected-bar: 5px;
 }
 
 /*
- * The scale above is for the 1920×1080 TV canvas. Smaller browser windows used
- * in development and on pointer devices keep the earlier, denser proportions.
+ * Smaller browser windows used in development and on pointer devices keep denser proportions.
  */
 @media (max-width: 1400px) {
     :root {
-        --tv-type-display: 60px;
-        --tv-type-title: 40px;
-        --tv-type-heading: 26px;
-        --tv-type-body: 20px;
-        --tv-type-meta: 18px;
-        --tv-type-eyebrow: 16px;
-        --tv-safe-x: 35px;
-        --tv-safe-y: 28px;
-        --tv-control-height: 52px;
-        --tv-control-radius: 10px;
-        --tv-list-row: 72px;
-        --tv-row-gap: 40px;
-        --tv-card-gap: 24px;
+        --tv-type-display: 56px;
+        --tv-type-title: 38px;
+        --tv-type-heading: 25px;
+        --tv-type-body: 19px;
+        --tv-type-meta: 17px;
+        --tv-type-eyebrow: 15px;
+        --tv-safe-x: 32px;
+        --tv-safe-y: 24px;
+        --tv-control-height: 50px;
+        --tv-control-radius: 8px;
+        --tv-list-row: 68px;
+        --tv-row-gap: 36px;
+        --tv-card-gap: 20px;
         --tv-focus-width: 3px;
-        --tv-focus-offset: 4px;
+        --tv-focus-offset: 3px;
     }
 }

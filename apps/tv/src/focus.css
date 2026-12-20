@@ -1,11 +1,10 @@
 /*
- * One focus language. Loaded last so it wins over component styles.
+ * Netflix TV Cinema focus language. Loaded last so it wins over component styles.
  *
- * - Focus: the mint ring, used for nothing else. Action buttons also take a
- *   mint fill; cards scale to 1.06 (transform only); list rows and dense grid
- *   cells keep their fill and show the ring.
- * - Selected (active nav item, tab, season, category, day): a mint bar.
- * - On (Saved, favourite): a filled icon, never a border.
+ * - Focus: crisp white ring (#FFFFFF) + white fill / dark text on action buttons;
+ *   poster/episode cards scale to 1.08 with white ring and deep cinema shadow.
+ * - Selected (active nav item, top tab, season, category, day): Netflix red bar (#E50914).
+ * - On (Saved, favourite): filled icon, never a border.
  * - Empty, unavailable choices: 40% and not focusable (disabled).
  */
 button:focus,
@@ -18,8 +17,9 @@ summary:focus,
 }
 button:focus,
 button.primary:focus {
-    background: var(--tv-accent);
-    color: var(--tv-on-accent);
+    background: var(--tv-focus-fill);
+    color: var(--tv-focus-text);
+    font-weight: 700;
 }
 button:focus .muted,
 button:focus small,
@@ -27,7 +27,7 @@ button:focus span {
     color: inherit;
 }
 
-/* Selected: a mint bar, never a ring. */
+/* Selected: Netflix red indicator bar, never a focus ring. */
 button[aria-pressed='true'],
 nav button[aria-current='page'],
 .settings-categories [aria-selected='true'],
@@ -36,20 +36,32 @@ nav button[aria-current='page'],
     color: var(--tv-text);
     box-shadow: inset var(--tv-selected-bar) 0 0 var(--tv-accent);
 }
+.top-nav-tab[aria-current='page'],
 .favorite-types button[aria-pressed='true'],
 .filters button[aria-pressed='true'],
 .programme-guide-days button[aria-pressed='true'] {
-    box-shadow: inset 0 -5px 0 var(--tv-accent);
+    color: var(--tv-text);
+    box-shadow: inset 0 -4px 0 var(--tv-accent);
+}
+.category-chip[aria-pressed='true'] {
+    background: var(--tv-accent);
+    color: var(--tv-on-accent);
+    box-shadow: none;
 }
 
-/* A focused choice is a focused button first: mint fill, dark text. */
+/* Focused choices: high-contrast white pill with dark text. */
 nav button:focus,
+.top-nav-tab:focus,
+.top-nav-icon-btn:focus,
+.top-nav-profile:focus,
+.category-chip:focus,
 .favorite-types button:focus,
 .filters button:focus,
 .programme-guide-days button:focus,
 button.tv-toggle:focus {
-    background: var(--tv-accent);
-    color: var(--tv-on-accent);
+    background: var(--tv-focus-fill);
+    color: var(--tv-focus-text);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
 }
 
 /* On: the filled glyph carries the state. */
@@ -62,7 +74,7 @@ button:disabled {
     opacity: 0.4;
 }
 
-/* List rows: ring on the row's own fill, inset so neighbours are not covered. */
+/* List rows: crisp white ring on elevated dark surface. */
 .channel:focus,
 .live-category:focus,
 .settings-categories button:focus,
@@ -71,9 +83,9 @@ button:disabled {
 .grid-channel:focus,
 .grid-program:focus,
 .grid-empty:focus {
-    background: var(--tv-control);
+    background: var(--tv-control-hover);
     color: var(--tv-text);
-    outline-offset: -5px;
+    outline-offset: -4px;
 }
 .channel:focus small,
 .live-category:focus > span,
@@ -83,13 +95,15 @@ button:disabled {
     color: var(--tv-muted);
 }
 
-/* Cards: ring and scale on the artwork, no fill. */
+/* Cards: Netflix zoom (1.08) + crisp white frame + cinema elevation shadow. */
 .poster-card,
 .resume-card,
 .person-chip,
 .episode,
 .channel-card {
-    transition: transform 0.15s ease-out;
+    transition:
+        transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+        box-shadow 0.16s ease-out;
 }
 .poster-card:focus,
 .resume-card:focus,
@@ -98,12 +112,14 @@ button:disabled {
     outline: none;
     background: transparent;
     color: var(--tv-text);
+    z-index: 4;
 }
 .poster-card:focus .poster-art,
 .resume-card:focus .poster-art,
 .episode:focus .episode-frame {
     outline: var(--tv-focus-width) solid var(--app-focus-ring-color);
     outline-offset: var(--tv-focus-offset);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.85);
 }
 .poster-card:focus,
 .resume-card:focus,
@@ -115,10 +131,12 @@ button:disabled {
 .person-chip:focus .person-avatar {
     outline: var(--tv-focus-width) solid var(--app-focus-ring-color);
     outline-offset: var(--tv-focus-offset);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.8);
 }
 .channel-card:focus {
-    background: var(--tv-control);
+    background: var(--tv-control-hover);
     color: var(--tv-text);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.8);
 }
 .episode:focus .episode-meta {
     color: var(--tv-muted);

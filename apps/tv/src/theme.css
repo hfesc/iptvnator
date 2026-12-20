@@ -58,7 +58,7 @@ input,
 select {
     background: var(--tv-surface);
     color: var(--tv-text);
-    border: 2px solid #40554a;
+    border: 2px solid var(--tv-line);
     border-radius: var(--tv-control-radius);
     min-height: var(--tv-control-height);
     padding: 12px 24px;
@@ -91,16 +91,16 @@ p {
 }
 h1 {
     font-size: var(--tv-type-title);
-    line-height: 1.1;
-    letter-spacing: -1px;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
     margin-bottom: var(--tv-space-3);
-    font-weight: 600;
+    font-weight: 800;
 }
 h2 {
     font-size: var(--tv-type-heading);
-    letter-spacing: -0.25px;
-    font-weight: 500;
-    margin-bottom: 22px;
+    letter-spacing: -0.01em;
+    font-weight: 700;
+    margin-bottom: 20px;
 }
 p {
     line-height: 1.5;
@@ -135,71 +135,229 @@ aside {
     left: 0;
     top: 0;
     bottom: 0;
-    width: 230px;
-    padding: var(--tv-safe-y) 16px;
-    background: #0d1411;
+    width: 84px;
+    z-index: 15;
+    padding: var(--tv-safe-y) 10px;
+    background: #0b0b0b;
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
     display: flex;
     flex-direction: column;
+    overflow: hidden;
+    transition:
+        width 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+        box-shadow 0.2s ease-out,
+        background 0.2s ease-out;
+}
+aside:hover,
+aside:focus-within {
+    width: 248px;
+    padding: var(--tv-safe-y) 16px;
+    background: linear-gradient(
+        90deg,
+        rgba(10, 10, 10, 0.98) 0%,
+        rgba(18, 18, 18, 0.96) 85%,
+        rgba(20, 20, 20, 0.9) 100%
+    );
+    box-shadow: 24px 0 60px rgba(0, 0, 0, 0.8);
 }
 .wordmark {
-    font-size: 40px;
-    font-weight: 700;
-    letter-spacing: -1.7px;
-    padding: 0 16px;
-    margin-bottom: var(--tv-space-5);
+    font-size: 30px;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+    padding: 0 10px;
+    margin-bottom: var(--tv-space-4);
     color: var(--tv-accent);
+    white-space: nowrap;
+    overflow: hidden;
 }
 .wordmark span {
     color: var(--tv-text);
 }
 .wordmark small {
-    font-size: var(--tv-type-eyebrow);
-    font-weight: 400;
-    letter-spacing: var(--tv-tracking-eyebrow);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
     margin-top: 4px;
+    opacity: 0;
+    transition: opacity 0.15s ease-out;
+}
+aside:hover .wordmark small,
+aside:focus-within .wordmark small {
+    opacity: 1;
 }
 nav {
     display: flex;
     flex-direction: column;
     min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden;
     flex-shrink: 1;
     padding: var(--tv-focus-reach);
     margin: calc(-1 * var(--tv-focus-reach));
 }
 nav button {
+    display: flex;
+    align-items: center;
     background: transparent;
-    margin-bottom: var(--tv-space-1);
+    margin-bottom: 6px;
     color: var(--tv-muted);
     font-size: var(--tv-type-meta);
-    padding: 0 16px;
-    min-height: 64px;
+    padding: 0 12px;
+    min-height: 58px;
     white-space: nowrap;
+    border-radius: 8px;
 }
 nav button[aria-current='page'] {
     color: var(--tv-text);
-    background: var(--tv-surface);
+    background: rgba(255, 255, 255, 0.08);
 }
 .nav-icon {
-    width: 40px;
-    display: inline-block;
-    font-size: 28px;
-    vertical-align: middle;
+    width: 36px;
+    min-width: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    margin-right: 14px;
+}
+.nav-label {
+    opacity: 0;
+    transition: opacity 0.15s ease-out;
+}
+aside:hover .nav-label,
+aside:focus-within .nav-label {
+    opacity: 1;
 }
 .side-caption {
     margin-top: auto;
-    padding: 20px 0 0 16px;
+    padding: 16px 0 0 12px;
     white-space: nowrap;
-    font-size: var(--tv-type-eyebrow);
-    color: #8a9d95;
+    font-size: 15px;
+    color: var(--tv-muted);
     line-height: 1.4;
+    opacity: 0;
+    transition: opacity 0.15s ease-out;
+}
+aside:hover .side-caption,
+aside:focus-within .side-caption {
+    opacity: 1;
 }
 main {
     position: relative;
-    margin-left: 230px;
+    margin-left: 84px;
     height: 100vh;
     overflow: auto;
     padding: var(--tv-safe-y) var(--tv-safe-x);
+}
+/* Netflix-style top navigation tabs */
+.top-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: var(--tv-space-3);
+    padding-bottom: 8px;
+    position: relative;
+    z-index: 3;
+}
+.top-nav-tabs {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 8px 4px;
+    margin: -8px -4px;
+}
+.top-nav-tab {
+    background: transparent;
+    color: var(--tv-muted);
+    font-size: var(--tv-type-meta);
+    font-weight: 600;
+    padding: 10px 24px;
+    min-height: 54px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+.top-nav-tab:hover {
+    color: var(--tv-text);
+    background: rgba(255, 255, 255, 0.08);
+}
+.top-nav-tab[aria-current='page'] {
+    color: var(--tv-text);
+    font-weight: 800;
+    background: rgba(255, 255, 255, 0.1);
+}
+.top-nav-utils {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+.top-nav-icon-btn {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--tv-text);
+    min-height: 54px;
+    min-width: 54px;
+    padding: 0 14px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.top-nav-profile {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--tv-text);
+    min-height: 54px;
+    padding: 6px 18px 6px 8px;
+    border-radius: 999px;
+    font-size: var(--tv-type-eyebrow);
+    font-weight: 600;
+    white-space: nowrap;
+}
+.top-nav-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--tv-accent);
+    color: var(--tv-on-accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+}
+/* Quick category pills on Movies & Series tabs */
+.category-chips {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    overflow-x: auto;
+    padding: 12px 6px 16px;
+    margin: -8px -6px var(--tv-space-3);
+    scrollbar-width: none;
+}
+.category-chips::-webkit-scrollbar {
+    display: none;
+}
+.category-chip {
+    background: rgba(255, 255, 255, 0.09);
+    color: var(--tv-text);
+    border-radius: 999px;
+    min-height: 52px;
+    padding: 8px 22px;
+    font-size: var(--tv-type-eyebrow);
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.showcase-section {
+    margin-bottom: var(--tv-row-gap);
+}
+.catalog-grid-heading {
+    margin-top: var(--tv-space-2);
+    margin-bottom: var(--tv-space-3);
 }
 .page-header {
     display: flex;
@@ -268,7 +426,7 @@ header .tv-select {
     max-width: 400px;
     flex-shrink: 0;
     font-size: var(--tv-type-meta);
-    background: rgba(11, 16, 15, 0.8);
+    background: rgba(20, 20, 20, 0.85);
 }
 .cinematic-page > * {
     position: relative;
@@ -280,9 +438,9 @@ header .tv-select {
     top: 0;
     left: 0;
     right: 0;
-    height: 880px;
+    height: 860px;
     pointer-events: none;
-    background: linear-gradient(135deg, #1c382d, var(--tv-bg) 80%);
+    background: linear-gradient(135deg, #2a0c0e, var(--tv-bg) 72%);
 }
 .page-backdrop img,
 .backdrop-scrim {
@@ -301,14 +459,14 @@ header .tv-select {
         linear-gradient(
             0deg,
             var(--tv-bg) 0%,
-            rgba(11, 16, 15, 0.88) 12%,
-            rgba(11, 16, 15, 0) 64%
+            rgba(20, 20, 20, 0.9) 18%,
+            rgba(20, 20, 20, 0) 68%
         ),
         linear-gradient(
             90deg,
-            rgba(11, 16, 15, 0.96) 0%,
-            rgba(11, 16, 15, 0.78) 33%,
-            rgba(11, 16, 15, 0.18) 75%
+            rgba(20, 20, 20, 0.96) 0%,
+            rgba(20, 20, 20, 0.72) 38%,
+            rgba(20, 20, 20, 0.12) 78%
         );
 }
 .shelf .home-page > .page-backdrop {
@@ -336,12 +494,13 @@ header .tv-select {
     z-index: 1;
 }
 .hero h1 {
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-sans);
     font-size: var(--tv-type-display);
-    font-weight: 600;
-    letter-spacing: -2px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
     max-width: 900px;
-    line-height: 1.05;
+    line-height: 1.04;
+    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.65);
 }
 .hero p {
     max-width: 720px;
@@ -448,10 +607,10 @@ header .tv-select {
     height: 0;
     padding-top: 150%;
     display: block;
-    background: linear-gradient(145deg, #263e31, #141e1a);
+    background: linear-gradient(145deg, #2a2a2a, #171717);
     position: relative;
     overflow: hidden;
-    border-radius: 6px;
+    border-radius: 8px;
     margin-bottom: 14px;
 }
 .poster-art img {
@@ -469,17 +628,17 @@ header .tv-select {
     left: 20px;
     right: 15px;
     font:
-        26px Georgia,
-        serif;
-    color: #b9cbbf;
+        700 24px var(--tv-font-sans);
+    color: #d4d4d4;
 }
 .poster-art small {
     position: absolute;
     z-index: 2;
     bottom: 12px;
     left: 12px;
-    background: #0b100fe6;
-    padding: 2px 8px;
+    background: rgba(20, 20, 20, 0.9);
+    padding: 3px 9px;
+    border-radius: 4px;
     font-size: var(--tv-type-eyebrow);
     letter-spacing: 0.08em;
     color: var(--tv-text);
@@ -767,7 +926,9 @@ summary {
     min-width: 240px;
     width: 240px;
     height: 360px;
-    background: #1d3025;
+    background: #1f1f1f;
+    border-radius: 8px;
+    overflow: hidden;
     margin-right: 55px;
     display: flex;
     align-items: center;
@@ -942,7 +1103,7 @@ main.live-page {
     background: var(--tv-surface);
 }
 .channel.is-playing {
-    background: #234334;
+    background: rgba(229, 9, 20, 0.22);
 }
 .channel-logo {
     width: 48px;
@@ -956,7 +1117,8 @@ main.live-page {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #283e31;
+    background: #242424;
+    border-radius: 6px;
     color: var(--tv-accent);
 }
 .channel-logo img {
@@ -966,7 +1128,8 @@ main.live-page {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    background: #283e31;
+    background: #242424;
+    border-radius: 6px;
 }
 .channel-number {
     font-size: var(--tv-type-eyebrow);
@@ -998,9 +1161,10 @@ main.live-page {
     width: 100%;
     height: 0;
     padding-bottom: 56.25%;
-    background: #050806;
+    background: #080808;
     position: relative;
     border: 1px solid var(--tv-line);
+    border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1017,7 +1181,7 @@ main.live-page {
     right: 18px;
     z-index: 5;
     font-size: var(--tv-type-meta);
-    background: #17251ee6;
+    background: rgba(20, 20, 20, 0.88);
 }
 .live-information .section-title h2 {
     font-family: var(--tv-font-serif);
@@ -1217,19 +1381,23 @@ html.avplay-active .tv-app {
         font-size: 19px;
     }
     aside {
-        width: 190px;
-        padding: 32px 16px;
+        width: 76px;
+        padding: 24px 8px;
+    }
+    aside:hover,
+    aside:focus-within {
+        width: 220px;
     }
     .wordmark {
-        font-size: 27px;
+        font-size: 24px;
     }
     nav button {
         font-size: 18px;
         padding: 10px;
     }
     main {
-        margin-left: 190px;
-        padding: 28px 35px 30px;
+        margin-left: 76px;
+        padding: 24px 32px 28px;
     }
     header .tv-select {
         max-width: 280px;

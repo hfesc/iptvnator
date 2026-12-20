@@ -10,9 +10,10 @@ import {
     VirtualCollection,
     Poster,
 } from '@iptvnator/tv/ui';
-import { mediaTitle, Media } from '@iptvnator/tv/util';
+import { mediaTitle, Media, tvText } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
 import { ViewingCard } from './viewing-card';
+import { buildCatalogShowcaseRails, buildHomeRails } from './curated-rails';
 export function Home({
     tv,
     feature,
@@ -32,49 +33,12 @@ export function Home({
         tv.data.sources.find((s) => s.id === item.sourceId)?.name ??
         'Source unavailable';
     const history = feature.history;
-    const catalogSource =
-        tv.data.sources.find((s) => s.id === tv.data.activeId)?.name ??
-        'Selected source';
-    const rails: [string, string, Media[]][] = [
-        [
-            'favorite-channels',
-            'Favorite channels',
-            tv.favoriteItems()
-                .filter((m) => m.kind === 'live')
-                .slice(0, 8),
-        ],
-        [
-            'saved-movies',
-            'Saved films',
-            tv.favoriteItems()
-                .filter((m) => m.kind === 'movie')
-                .slice(-12)
-                .reverse(),
-        ],
-        [
-            'saved-series',
-            'Saved series',
-            tv.favoriteItems()
-                .filter((m) => m.kind === 'series' || m.kind === 'episode')
-                .slice(-12)
-                .reverse(),
-        ],
-        [
-            'catalog-movies',
-            `Films · ${catalogSource}`,
-            tv.home.filter((m) => m.kind === 'movie'),
-        ],
-        [
-            'catalog-series',
-            `Series · ${catalogSource}`,
-            tv.home.filter((m) => m.kind === 'series'),
-        ],
-        [
-            'catalog-live',
-            `On television · ${catalogSource}`,
-            tv.home.filter((m) => m.kind === 'live'),
-        ],
-    ];
+    const lang = tv.data.language;
+    const rails = buildHomeRails({
+        home: tv.home,
+        favorites: tv.favoriteItems(),
+        language: lang,
+    });
     return (
         <>
             <Hero
@@ -91,8 +55,8 @@ export function Home({
             />
             {history.length ? (
                 <section>
-                    <h2>Continue watching</h2>
-                    <HorizontalRail label="Continue watching">
+                    <h2>{tvText(lang, 'rails.continueWatching')}</h2>
+                    <HorizontalRail label={tvText(lang, 'rails.continueWatching')}>
                         <div class="rail" data-tv-horizontal>
                             {history.map((p) => (
                                 <ViewingCard
@@ -107,44 +71,38 @@ export function Home({
                 </section>
             ) : null}
             <RecentChannels data={tv.data} play={actions.play} />
-            {rails
-                .filter(([, , list]) => list.length)
-                .map(([railId, title, list]) => (
-                    <section key={railId}>
-                        <h2>{title}</h2>
-                        <HorizontalRail label={title}>
-                            <div class="rail" data-tv-horizontal>
-                                {list.map((item) => (
-                                    <Poster
-                                        key={item.id}
-                                        focusKey={JSON.stringify([
-                                            'home',
-                                            railId,
-                                            item.id,
-                                        ])}
-                                        item={{
-                                            ...item,
-                                            title: mediaTitle(item),
-                                            poster: storedMediaPoster(
-                                                item,
-                                                tv.data.sources.find(
-                                                    (s) =>
-                                                        s.id === item.sourceId
-                                                ),
-                                                [
-                                                    ...tv.home,
-                                                    ...tv.favoriteItems(),
-                                                ]
+            {rails.map((rail) => (
+                <section key={rail.id}>
+                    <h2>{rail.title}</h2>
+                    <HorizontalRail label={rail.title}>
+                        <div class="rail" data-tv-horizontal>
+                            {rail.items.map((item) => (
+                                <Poster
+                                    key={item.id}
+                                    focusKey={JSON.stringify([
+                                        'home',
+                                        rail.id,
+                                        item.id,
+                                    ])}
+                                    item={{
+                                        ...item,
+                                        title: mediaTitle(item),
+                                        poster: storedMediaPoster(
+                                            item,
+                                            tv.data.sources.find(
+                                                (s) => s.id === item.sourceId
                                             ),
-                                        }}
-                                        open={() => actions.open(item)}
-                                        sourceName={sourceName(item)}
-                                    />
-                                ))}
-                            </div>
-                        </HorizontalRail>
-                    </section>
-                ))}
+                                            [...tv.home, ...tv.favoriteItems()]
+                                        ),
+                                    }}
+                                    open={() => actions.open(item)}
+                                    sourceName={sourceName(item)}
+                                />
+                            ))}
+                        </div>
+                    </HorizontalRail>
+                </section>
+            ))}
             {!history.length &&
             !tv.favoriteItems().length &&
             !tv.home.length &&
@@ -182,8 +140,81 @@ export function Home({
 export function CatalogScreen({ tv }: { tv: TvModel }) {
     const r = tv.route;
     const list = tv.catalog.items;
+    const lang = tv.data.language;
+    const isBrowseTab = r.view === 'movies' || r.view === 'series';
+    const showShowcase =
+        isBrowseTab &&
+        !r.query &&
+        !r.category &&
+        (r.kind === 'movie' || r.kind === 'series');
+    const showcaseRails = showShowcase
+        ? buildCatalogShowcaseRails(r.kind as 'movie' | 'series', list, lang)
+        : [];
+    const quickCategories = tv.catalog.categories.slice(0, 12);
+
     return (
         <>
+            {isBrowseTab && quickCategories.length > 0 ? (
+                <div
+                    class="category-chips"
+                    role="group"
+                    aria-label="Quick categories"
+                    data-tv-horizontal
+                >
+                    <button
+                        class="category-chip"
+                        aria-pressed={r.category === '' ? 'true' : 'false'}
+                        onClick={() =>
+                            tv.setRoute({ ...r, category: '', page: 0 })
+                        }
+                    >
+                        {tvText(lang, 'rails.allCategories')}
+                    </button>
+                    {quickCategories.map((cat) => (
+                        <button
+                            key={cat.id}
+                            class="category-chip"
+                            aria-pressed={
+                                r.category === cat.id ? 'true' : 'false'
+                            }
+                            onClick={() =>
+                                tv.setRoute({ ...r, category: cat.id, page: 0 })
+                            }
+                        >
+                            {cat.name}
+                        </button>
+                    ))}
+                </div>
+            ) : null}
+            {showcaseRails.map((rail) => (
+                <section key={rail.id} class="showcase-section">
+                    <h2>{rail.title}</h2>
+                    <HorizontalRail label={rail.title}>
+                        <div class="rail" data-tv-horizontal>
+                            {rail.items.map((item) => (
+                                <Poster
+                                    key={item.id}
+                                    focusKey={JSON.stringify([
+                                        'showcase',
+                                        rail.id,
+                                        item.id,
+                                    ])}
+                                    item={{
+                                        ...item,
+                                        title: mediaTitle(item),
+                                    }}
+                                    open={() => tv.open(item)}
+                                />
+                            ))}
+                        </div>
+                    </HorizontalRail>
+                </section>
+            ))}
+            {showShowcase && showcaseRails.length > 0 ? (
+                <h2 class="catalog-grid-heading">
+                    {tvText(lang, 'rails.browseAll')}
+                </h2>
+            ) : null}
             <div class="catalog-filters">
                 <label>
                     Search this source
