@@ -1,4 +1,6 @@
 import type {
+    ListProfile,
+    LiveStreamFormat,
     TvBufferSeconds,
     TvLanguage,
     TvPlayerEngine,
@@ -15,6 +17,8 @@ export interface SyncedTvSettings {
     playerUpNextCard?: boolean;
     playerEngine?: TvPlayerEngine;
     avplayBufferSeconds?: TvBufferSeconds;
+    listProfile?: ListProfile;
+    liveFormat?: LiveStreamFormat;
     updatedAt?: number;
 }
 
@@ -37,6 +41,8 @@ export function extractSyncedSettings(data: UserData): SyncedTvSettings {
         playerUpNextCard: data.playerUpNextCard,
         playerEngine: data.playerEngine,
         avplayBufferSeconds: data.avplayBufferSeconds,
+        listProfile: data.listProfile,
+        liveFormat: data.liveFormat,
         updatedAt: Date.now(),
     };
 }
@@ -85,6 +91,14 @@ export function applySyncedSettings(
         remote.avplayBufferSeconds === 5 ||
         remote.avplayBufferSeconds === 10
             ? { avplayBufferSeconds: remote.avplayBufferSeconds }
+            : {}),
+        ...(remote.listProfile === 'optimized' || remote.listProfile === 'full'
+            ? { listProfile: remote.listProfile }
+            : {}),
+        ...(remote.liveFormat === 'auto' ||
+        remote.liveFormat === 'm3u8' ||
+        remote.liveFormat === 'ts'
+            ? { liveFormat: remote.liveFormat }
             : {}),
     };
 }

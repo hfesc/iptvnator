@@ -11,6 +11,8 @@ import {
 import type { CatalogSync } from './catalog-sync';
 export type Kind = 'live' | 'movie' | 'series' | 'episode';
 export type Provider = 'xtream' | 'stalker' | 'm3u';
+export type ListProfile = 'optimized' | 'full';
+export type LiveStreamFormat = 'auto' | 'm3u8' | 'ts';
 export interface Source {
     id: string;
     name: string;
@@ -32,6 +34,12 @@ export interface Source {
     origin?: string;
     m3uItems?: Record<string, unknown>[];
     libraryId?: string;
+    /** Catalog performance profile: optimized filters noisy/duplicate categories. */
+    listProfile?: ListProfile;
+    /** Preferred live stream format for Xtream sources. */
+    liveFormat?: LiveStreamFormat;
+    /** Alternative mirror host URLs for latency benchmarking. */
+    mirrorUrls?: string[];
 }
 export interface Media {
     id: string;
@@ -204,6 +212,10 @@ export interface UserData {
     activeProfileId: string;
     /** Active household profile display name. */
     activeProfileName: string;
+    /** Default catalog performance profile (applies to Server Library sources too). */
+    listProfile: ListProfile;
+    /** Default live stream format preference (applies to Server Library sources too). */
+    liveFormat: LiveStreamFormat;
 }
 export const initialData = (): UserData => ({
     sources: [],
@@ -230,6 +242,8 @@ export const initialData = (): UserData => ({
     language: 'pt-BR',
     activeProfileId: 'default',
     activeProfileName: '',
+    listProfile: 'optimized',
+    liveFormat: 'auto',
 });
 export const identity = (source: Source, kind: Kind, id: unknown) =>
     JSON.stringify([source.id, source.provider, kind, String(id)]);
@@ -345,6 +359,12 @@ export function hydrateUserData(saved: Partial<UserData>): UserData {
         typeof saved.activeProfileName === 'string'
             ? saved.activeProfileName
             : '';
+    data.listProfile =
+        saved.listProfile === 'full' ? 'full' : 'optimized';
+    data.liveFormat =
+        saved.liveFormat === 'm3u8' || saved.liveFormat === 'ts'
+            ? saved.liveFormat
+            : 'auto';
     if (!saved.positions) {
         data.positions = {};
         data.history.forEach((progress) => {

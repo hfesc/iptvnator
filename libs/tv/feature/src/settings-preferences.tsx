@@ -12,7 +12,13 @@ type Category = 'layout' | 'epg' | 'playback';
 type Values = Partial<
     Pick<
         UserData,
-        'layout' | 'language' | 'playerEngine' | 'avplayBufferSeconds' | Toggle
+        | 'layout'
+        | 'language'
+        | 'playerEngine'
+        | 'avplayBufferSeconds'
+        | 'listProfile'
+        | 'liveFormat'
+        | Toggle
     >
 >;
 
@@ -65,6 +71,8 @@ function persistedValues(data: UserData, category: Category): Values {
             ...toggleValues(category, (field) => data[field]),
             playerEngine: data.playerEngine,
             avplayBufferSeconds: data.avplayBufferSeconds,
+            listProfile: data.listProfile,
+            liveFormat: data.liveFormat,
         };
     return toggleValues(category, (field) => data[field]);
 }
@@ -127,6 +135,15 @@ export function SettingsPreferences({
                                         draft.avplayBufferSeconds === 10
                                             ? draft.avplayBufferSeconds
                                             : 5,
+                                    listProfile:
+                                        draft.listProfile === 'full'
+                                            ? 'full'
+                                            : 'optimized',
+                                    liveFormat:
+                                        draft.liveFormat === 'm3u8' ||
+                                        draft.liveFormat === 'ts'
+                                            ? draft.liveFormat
+                                            : 'auto',
                                 }
                               : {
                                     ...data,
@@ -263,6 +280,64 @@ export function SettingsPreferences({
                                                     : next === '10'
                                                       ? 10
                                                       : 5,
+                                        })
+                                    }
+                                />
+                            </label>
+                            <label>
+                                Perfil da lista (performance)
+                                <TvSelect
+                                    label="Perfil da lista"
+                                    focusKey="settings:listProfile:value"
+                                    value={String(
+                                        values.listProfile ?? 'optimized'
+                                    )}
+                                    options={[
+                                        {
+                                            value: 'optimized',
+                                            label: 'Otimizada (Recomendada)',
+                                        },
+                                        {
+                                            value: 'full',
+                                            label: 'Completa (todas categorias)',
+                                        },
+                                    ]}
+                                    onChange={(next) =>
+                                        change({
+                                            listProfile:
+                                                next === 'full'
+                                                    ? 'full'
+                                                    : 'optimized',
+                                        })
+                                    }
+                                />
+                            </label>
+                            <label>
+                                Formato de stream ao vivo
+                                <TvSelect
+                                    label="Formato de stream ao vivo"
+                                    focusKey="settings:liveFormat:value"
+                                    value={String(values.liveFormat ?? 'auto')}
+                                    options={[
+                                        {
+                                            value: 'auto',
+                                            label: 'Auto (HLS .m3u8)',
+                                        },
+                                        {
+                                            value: 'm3u8',
+                                            label: 'HLS (.m3u8) · Estável',
+                                        },
+                                        {
+                                            value: 'ts',
+                                            label: 'MPEG-TS (.ts) · Zap rápido',
+                                        },
+                                    ]}
+                                    onChange={(next) =>
+                                        change({
+                                            liveFormat:
+                                                next === 'm3u8' || next === 'ts'
+                                                    ? next
+                                                    : 'auto',
                                         })
                                     }
                                 />

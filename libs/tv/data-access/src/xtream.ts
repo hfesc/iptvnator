@@ -24,6 +24,7 @@ import { defaultCatalogCache } from './catalog-store';
 import { tvLog } from './tv-log';
 import { XtreamCatalogOrder } from './xtream-order';
 import { slimXtreamRows } from './xtream-rows';
+import { optimizeCategories } from './list-optimizer';
 
 /** The whole list behind a kind; episodes come from their series. */
 const listOf = (kind: Kind) =>
@@ -156,13 +157,23 @@ export class XtreamProvider implements ProviderClient {
             this.lists.get(type, page === 0, signal),
             this.categories(type, signal),
         ]);
-        const categories = rows(categoryRows).map((r) => ({
+        const rawCategories = rows(categoryRows).map((r) => ({
             id: text(r.category_id),
             name: text(r.category_name),
         }));
+        const { categories, allowedIds } = optimizeCategories(
+            rawCategories,
+            this.source.listProfile
+        );
+        const filteredData = allowedIds
+            ? data.filter((row) => {
+                  const cid = text(row.category_id);
+                  return !cid || allowedIds.has(cid);
+              })
+            : data;
         const sorted = this.order.rows(
             type,
-            data,
+            filteredData,
             { kind, category, query, sort },
             () => !signal.aborted && this.lists.peek(type) === data
         );
@@ -256,17 +267,21 @@ export class XtreamProvider implements ProviderClient {
         }));
     }
     async resolve(item: Media, signal: AbortSignal) {
-        if (item.kind === 'live')
-            return {
-                url: this.client.stream(
-                    'live',
-                    item.providerId,
-                    this.client.formats.includes('m3u8') ||
-                        !this.client.formats.length
+        if (item.kind === 'live') {
+            const pref = this.source.liveFormat ?? 'auto';
+            const format =
+                pref === 'm3u8'
+                    ? 'm3u8'
+                    : pref === 'ts'
+                      ? 'ts'
+                      : this.client.formats.includes('m3u8') ||
+                          !this.client.formats.length
                         ? 'm3u8'
-                        : this.client.formats[0]
-                ),
+                        : this.client.formats[0];
+            return {
+                url: this.client.stream('live', item.providerId, format),
             };
+        }
         if (item.kind === 'episode')
             return {
                 url: this.client.stream(

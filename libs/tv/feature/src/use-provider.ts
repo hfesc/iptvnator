@@ -77,6 +77,8 @@ export function useProvider(
               active.userAgent,
               active.referrer,
               active.origin,
+              active.listProfile ?? data.listProfile,
+              active.liveFormat ?? data.liveFormat,
           ])
         : '';
     const connectionKey = `${fingerprint}:${data.backend}:${data.backendToken}`;
@@ -105,7 +107,11 @@ export function useProvider(
             return;
         }
         const abort = new AbortController();
-        const snapshot = { ...active };
+        const snapshot = {
+            ...active,
+            listProfile: active.listProfile ?? data.listProfile,
+            liveFormat: active.liveFormat ?? data.liveFormat,
+        };
         const client = createProvider(
             snapshot,
             loggedProviderGateway(data),

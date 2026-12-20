@@ -5,10 +5,17 @@ import { restoreFocus } from '@iptvnator/tv/ui';
 import type { JSX } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import {
+    benchmarkHosts,
+    parseMirrorHosts,
+    type HostBenchmarkResult,
+} from '@iptvnator/tv/data-access';
+import {
     httpUrl,
     removeSourceData,
     Source,
     Provider,
+    type ListProfile,
+    type LiveStreamFormat,
 } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
 const STALKER_SERVER_NOTE =
@@ -20,6 +27,12 @@ export function Sources({ tv }: { tv: TvModel }) {
     const [editing, setEditing] = useState<Source>();
     const [failure, setFailure] = useState('');
     const [saving, setSaving] = useState(false);
+    const [benchmarking, setBenchmarking] = useState(false);
+    const [benchmarkResults, setBenchmarkResults] = useState<
+        HostBenchmarkResult[]
+    >([]);
+    const formRef = useRef<HTMLFormElement>(null);
+    const urlInputRef = useRef<HTMLInputElement>(null);
     const phoneSetupButton = useRef<HTMLButtonElement>(null);
     const firstSourceButton = useRef<HTMLButtonElement>(null);
     // Without a home server this TV requests providers itself, which Stalker cannot use.
@@ -72,8 +85,46 @@ export function Sources({ tv }: { tv: TvModel }) {
 
     function edit(source: Source) {
         setFailure('');
+        setBenchmarkResults([]);
         setEditing(source);
         setType(source.provider);
+    }
+    async function runHostBenchmark() {
+        const form = formRef.current;
+        if (!form) return;
+        const values = new FormData(form);
+        const primary = String(values.get('url') ?? '').trim();
+        const mirrors = String(values.get('mirrorUrls') ?? '');
+        const username = String(values.get('username') ?? '').trim();
+        const password = String(values.get('password') ?? '').trim();
+        const hosts = parseMirrorHosts(primary, mirrors);
+        if (!hosts.length) {
+            setFailure('Enter at least one provider URL before testing hosts.');
+            return;
+        }
+        setFailure('');
+        setBenchmarking(true);
+        try {
+            const serverUrl =
+                tv.data.library?.url || tv.data.backend || undefined;
+            const token =
+                tv.data.library?.token || tv.data.backendToken || undefined;
+            const response = await benchmarkHosts({
+                serverUrl,
+                token,
+                hosts,
+                username: username || undefined,
+                password: password || undefined,
+            });
+            setBenchmarkResults(response.results);
+            if (response.bestHost && urlInputRef.current) {
+                urlInputRef.current.value = response.bestHost;
+            }
+        } catch {
+            setFailure('Could not benchmark hosts. Check your connection.');
+        } finally {
+            setBenchmarking(false);
+        }
     }
     async function submit(event: SubmitEvent) {
         event.preventDefault();
@@ -102,6 +153,21 @@ export function Sources({ tv }: { tv: TvModel }) {
                               type === 'stalker'
                                   ? String(values.get('password') ?? '')
                                   : field('password'),
+                      }
+                    : {}),
+                ...(type === 'xtream'
+                    ? {
+                          listProfile: (field('listProfile') === 'full'
+                              ? 'full'
+                              : 'optimized') as ListProfile,
+                          liveFormat: (field('liveFormat') === 'm3u8' ||
+                          field('liveFormat') === 'ts'
+                              ? field('liveFormat')
+                              : 'auto') as LiveStreamFormat,
+                          mirrorUrls: parseMirrorHosts(
+                              '',
+                              rawField('mirrorUrls')
+                          ),
                       }
                     : {}),
                 ...(type === 'stalker'
@@ -201,6 +267,7 @@ export function Sources({ tv }: { tv: TvModel }) {
                 ))}
             </div>
             <form
+                ref={formRef}
                 class="source-form"
                 onSubmit={submit}
                 key={`${type}:${editing?.id ?? 'new'}`}
@@ -217,6 +284,7 @@ export function Sources({ tv }: { tv: TvModel }) {
                 <label>
                     {type === 'm3u' ? 'Playlist URL' : 'Provider URL'}
                     <input
+                        ref={urlInputRef}
                         name="url"
                         type="url"
                         required
@@ -245,6 +313,83 @@ export function Sources({ tv }: { tv: TvModel }) {
                                 autoComplete="off"
                             />
                         </label>
+                    </>
+                ) : null}
+                {type === 'xtream' ? (
+                    <>
+                        <label>
+                            Perfil da lista (performance)
+                            <select
+                                name="listProfile"
+                                defaultValue={
+                                    editing?.listProfile ?? 'optimized'
+                                }
+                            >
+                                <option value="optimized">
+                                    Otimizada · Recomendada (remove SD/ruído/+18)
+                                </option>
+                                <option value="full">
+                                    Completa (todas as categorias)
+                                </option>
+                            </select>
+                        </label>
+                        <label>
+                            Formato de stream ao vivo
+                            <select
+                                name="liveFormat"
+                                defaultValue={editing?.liveFormat ?? 'auto'}
+                            >
+                                <option value="auto">
+                                    Auto (prioriza HLS .m3u8)
+                                </option>
+                                <option value="m3u8">
+                                    HLS (.m3u8) · Mais estável no AVPlay
+                                </option>
+                                <option value="ts">
+                                    MPEG-TS (.ts) · Troca rápida
+                                </option>
+                            </select>
+                        </label>
+                        <label>
+                            Mirrors alternativos (opcional, 1 por linha ou vírgula)
+                            <input
+                                name="mirrorUrls"
+                                defaultValue={(editing?.mirrorUrls ?? []).join(
+                                    ', '
+                                )}
+                                placeholder="http://mirror1.example, http://mirror2.example"
+                            />
+                        </label>
+                        <div class="actions" style="margin-bottom: 20px;">
+                            <button
+                                type="button"
+                                disabled={benchmarking}
+                                onClick={() => void runHostBenchmark()}
+                            >
+                                {benchmarking
+                                    ? 'Testando hosts…'
+                                    : 'Testar hosts e escolher o mais rápido'}
+                            </button>
+                        </div>
+                        {benchmarkResults.length > 0 ? (
+                            <div class="backend-results" role="status">
+                                {benchmarkResults.map((r) => (
+                                    <span key={r.host} class="muted">
+                                        {r.ok && r.authOk
+                                            ? '✓'
+                                            : r.ok
+                                              ? '•'
+                                              : '✕'}{' '}
+                                        {r.host} · {r.latencyMs}ms
+                                        {r.httpStatus
+                                            ? ` (HTTP ${r.httpStatus})`
+                                            : r.error
+                                              ? ` (${r.error})`
+                                              : ''}
+                                    </span>
+                                ))}
+                            </div>
+                        ) : null}
                     </>
                 ) : null}
                 {type === 'stalker' ? (
