@@ -86,9 +86,21 @@
         var style = document.createElement('style');
         style.setAttribute('data-tvshell', '');
         style.textContent =
-            '.' + FOCUS_CLASS + '{outline:3px solid var(--app-focus-ring,#7cc4ff)!important;outline-offset:2px!important;' +
-            'scroll-margin:32px;box-shadow:0 0 0 3px rgba(0,0,0,.55)!important;border-radius:6px}' +
-            'video.' + FOCUS_CLASS + '{outline-offset:-3px!important}' +
+            'html.tv-shell,body.tv-shell{' +
+            '--app-focus-ring:#ffffff;--app-bg:#141414;--app-surface:#1f1f1f;--app-accent:#e50914;' +
+            '--mat-sys-background:#141414;--mat-sys-surface:#141414;' +
+            '--mat-sys-surface-container-lowest:#0b0b0b;--mat-sys-surface-container-low:#181818;' +
+            '--mat-sys-surface-container:#1f1f1f;--mat-sys-surface-container-high:#282828;' +
+            '--mat-sys-surface-container-highest:#333333;' +
+            '--mat-sys-primary:#e50914;--mat-sys-on-primary:#ffffff;' +
+            '--mat-sys-on-surface:#ffffff;--mat-sys-on-surface-variant:#b3b3b3;' +
+            'background:#141414!important;color:#ffffff!important}' +
+            '.' + FOCUS_CLASS + '{outline:4px solid #ffffff!important;outline-offset:3px!important;' +
+            'scroll-margin:36px;box-shadow:0 12px 32px rgba(0,0,0,.85)!important;border-radius:8px!important}' +
+            'video.' + FOCUS_CLASS + '{outline-offset:-4px!important}' +
+            'body.tv-shell .nav-item.active,body.tv-shell .portal-rail-link.active{border-left:4px solid #e50914!important;background:rgba(255,255,255,.08)!important}' +
+            'body.tv-shell mat-card,body.tv-shell .poster-card,body.tv-shell .vod-card{background:#1f1f1f!important;border-radius:8px!important}' +
+            'body.tv-shell .player-controls__live-dot,body.tv-shell .progress-fill{background:#e50914!important}' +
             // In fullscreen the picture fills the screen, so a ring on it (or on the fullscreen
             // root itself) is a frame around the TV, not a focus cue. Controls inside keep theirs.
             '.' + FOCUS_CLASS + ':fullscreen,:fullscreen video.' + FOCUS_CLASS + ',' +
