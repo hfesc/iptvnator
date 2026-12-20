@@ -86,6 +86,38 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
     }
     useEffect(() => {
         if (!storageReady) return;
+        if (
+            !data.library?.url &&
+            typeof window !== 'undefined' &&
+            /^https?:$/.test(window.location.protocol) &&
+            window.location.pathname.startsWith('/tv')
+        ) {
+            const savedToken =
+                window.localStorage.getItem('iptvnator_tv_admin_token') || '';
+            const origin = window.location.origin;
+            if (savedToken) {
+                void fetch(`${origin}/api/v1/instance`, {
+                    headers: { Authorization: `Bearer ${savedToken}` },
+                })
+                    .then((r) => (r.ok ? r.json() : null))
+                    .then((info: { instanceId?: string } | null) => {
+                        if (!info?.instanceId) return;
+                        void update((d) => ({
+                            ...d,
+                            backend: origin,
+                            backendToken: savedToken,
+                            library: {
+                                url: origin,
+                                token: savedToken,
+                                instanceId: info.instanceId!,
+                                lastSync: 0,
+                                originals: {},
+                            },
+                        }));
+                    })
+                    .catch(() => undefined);
+            }
+        }
         if (!data.sources.length) {
             setRoute({ ...firstRoute(), view: 'sources' });
             restoreFocus('nav:sources');

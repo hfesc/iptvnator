@@ -178,7 +178,11 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                     )}
                 </section>
             ) : null}
-            <aside hidden={tv.fullscreen || !tv.storageReady}>
+            <aside
+                hidden={
+                    tv.fullscreen || !tv.storageReady || r.view === 'profiles'
+                }
+            >
                 <div class="wordmark">
                     <span class="wordmark-short" aria-hidden="true">TV</span>
                     <span class="wordmark-full">
@@ -228,13 +232,15 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
             <main
                 hidden={tv.fullscreen || !tv.storageReady}
                 class={
-                    cinematic
-                        ? `cinematic-page ${r.view}-page`
-                        : r.view === 'settings'
-                          ? 'settings-page'
-                          : r.view === 'live'
-                            ? 'live-page'
-                            : ''
+                    r.view === 'profiles'
+                        ? 'profiles-fullscreen'
+                        : cinematic
+                          ? `cinematic-page ${r.view}-page`
+                          : r.view === 'settings'
+                            ? 'settings-page'
+                            : r.view === 'live'
+                              ? 'live-page'
+                              : ''
                 }
             >
                 {cinematic ? <Backdrop item={metadata.item} /> : null}

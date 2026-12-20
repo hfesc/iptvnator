@@ -228,6 +228,15 @@ export interface UserData {
     autoSelectLastProfile: boolean;
     /** Optional OMDb API key for IMDb / Rotten Tomatoes / Metacritic ratings. */
     omdbApiKey: string;
+    /** Per-profile isolated viewing data (favorites, history, resume positions). */
+    profileStates: Record<
+        string,
+        {
+            favorites: Media[];
+            history: Progress[];
+            positions: Record<string, Progress>;
+        }
+    >;
 }
 export const initialData = (): UserData => ({
     sources: [],
@@ -258,6 +267,7 @@ export const initialData = (): UserData => ({
     liveFormat: 'auto',
     autoSelectLastProfile: false,
     omdbApiKey: '',
+    profileStates: {},
 });
 export const identity = (source: Source, kind: Kind, id: unknown) =>
     JSON.stringify([source.id, source.provider, kind, String(id)]);
@@ -382,6 +392,10 @@ export function hydrateUserData(saved: Partial<UserData>): UserData {
     data.autoSelectLastProfile = saved.autoSelectLastProfile === true;
     data.omdbApiKey =
         typeof saved.omdbApiKey === 'string' ? saved.omdbApiKey : '';
+    data.profileStates =
+        saved.profileStates && typeof saved.profileStates === 'object'
+            ? saved.profileStates
+            : {};
     if (!saved.positions) {
         data.positions = {};
         data.history.forEach((progress) => {
