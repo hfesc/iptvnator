@@ -162,6 +162,8 @@ export interface SharedFavoriteEntry {
     /** Import never overwrites a concurrent explicit server choice. */
     importOnly?: boolean;
 }
+export * from './i18n';
+import type { TvLanguage } from './i18n';
 export type TvPlayerEngine = 'auto' | 'avplay' | 'html5';
 export type TvBufferSeconds = 2 | 5 | 10;
 
@@ -196,6 +198,12 @@ export interface UserData {
     playerEngine: TvPlayerEngine;
     /** Initial buffer size in seconds for Samsung AVPlay. */
     avplayBufferSeconds: TvBufferSeconds;
+    /** Interface language on TV. */
+    language: TvLanguage;
+    /** Active household profile id (synced with server /v1/profiles). */
+    activeProfileId: string;
+    /** Active household profile display name. */
+    activeProfileName: string;
 }
 export const initialData = (): UserData => ({
     sources: [],
@@ -219,6 +227,9 @@ export const initialData = (): UserData => ({
     playerUpNextCard: true,
     playerEngine: 'auto',
     avplayBufferSeconds: 5,
+    language: 'pt-BR',
+    activeProfileId: 'default',
+    activeProfileName: '',
 });
 export const identity = (source: Source, kind: Kind, id: unknown) =>
     JSON.stringify([source.id, source.provider, kind, String(id)]);
@@ -325,6 +336,15 @@ export function hydrateUserData(saved: Partial<UserData>): UserData {
         saved.avplayBufferSeconds === 2 || saved.avplayBufferSeconds === 10
             ? saved.avplayBufferSeconds
             : 5;
+    data.language = saved.language === 'en' ? 'en' : 'pt-BR';
+    data.activeProfileId =
+        typeof saved.activeProfileId === 'string' && saved.activeProfileId
+            ? saved.activeProfileId
+            : 'default';
+    data.activeProfileName =
+        typeof saved.activeProfileName === 'string'
+            ? saved.activeProfileName
+            : '';
     if (!saved.positions) {
         data.positions = {};
         data.history.forEach((progress) => {

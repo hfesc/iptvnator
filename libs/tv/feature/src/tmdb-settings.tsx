@@ -1,6 +1,11 @@
 import { TvSelect } from '@iptvnator/tv/ui';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { checkTmdbKey } from '@iptvnator/tv/data-access';
+import {
+    checkTmdbKey,
+    extractSyncedSettings,
+    pushSyncedSettings,
+} from '@iptvnator/tv/data-access';
+import type { UserData } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
 
 export function TmdbSettings({ tv }: { tv: TvModel }) {
@@ -43,10 +48,21 @@ export function TmdbSettings({ tv }: { tv: TvModel }) {
         event.preventDefault();
         setSaving(true);
         try {
-            await tv.update((data) => ({
-                ...data,
-                tmdb: { enabled, apiKey: key.trim(), language },
-            }));
+            let nextSnapshot: UserData | undefined;
+            await tv.update((data) => {
+                nextSnapshot = {
+                    ...data,
+                    tmdb: { enabled, apiKey: key.trim(), language },
+                };
+                return nextSnapshot;
+            });
+            if (nextSnapshot?.library?.url) {
+                void pushSyncedSettings(
+                    nextSnapshot.library.url,
+                    nextSnapshot.library.token,
+                    extractSyncedSettings(nextSnapshot)
+                );
+            }
             setStatus(
                 `TMDB settings saved on this TV. Metadata is ${enabled ? 'enabled' : 'disabled'}.`
             );

@@ -1,0 +1,134 @@
+import type {
+    TvBufferSeconds,
+    TvLanguage,
+    TvPlayerEngine,
+    UserData,
+} from '@iptvnator/tv/util';
+import { backendUrl } from './backend';
+
+export interface SyncedTvSettings {
+    tmdb?: { enabled: boolean; apiKey: string; language: string };
+    language?: TvLanguage;
+    layout?: 'cinema' | 'shelf';
+    epg?: boolean;
+    seriesAutoplay?: boolean;
+    playerUpNextCard?: boolean;
+    playerEngine?: TvPlayerEngine;
+    avplayBufferSeconds?: TvBufferSeconds;
+    updatedAt?: number;
+}
+
+const SETTINGS_KEY = 'tv-settings';
+
+function headers(token: string, json = false): Record<string, string> {
+    return {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(json ? { 'Content-Type': 'application/json' } : {}),
+    };
+}
+
+export function extractSyncedSettings(data: UserData): SyncedTvSettings {
+    return {
+        tmdb: { ...data.tmdb },
+        language: data.language,
+        layout: data.layout,
+        epg: data.epg,
+        seriesAutoplay: data.seriesAutoplay,
+        playerUpNextCard: data.playerUpNextCard,
+        playerEngine: data.playerEngine,
+        avplayBufferSeconds: data.avplayBufferSeconds,
+        updatedAt: Date.now(),
+    };
+}
+
+export function applySyncedSettings(
+    data: UserData,
+    remote: SyncedTvSettings
+): UserData {
+    return {
+        ...data,
+        ...(remote.tmdb && typeof remote.tmdb === 'object'
+            ? {
+                  tmdb: {
+                      enabled: remote.tmdb.enabled === true,
+                      apiKey:
+                          typeof remote.tmdb.apiKey === 'string'
+                              ? remote.tmdb.apiKey
+                              : data.tmdb.apiKey,
+                      language:
+                          typeof remote.tmdb.language === 'string' &&
+                          remote.tmdb.language
+                              ? remote.tmdb.language
+                              : data.tmdb.language,
+                  },
+              }
+            : {}),
+        ...(remote.language === 'en' || remote.language === 'pt-BR'
+            ? { language: remote.language }
+            : {}),
+        ...(remote.layout === 'cinema' || remote.layout === 'shelf'
+            ? { layout: remote.layout }
+            : {}),
+        ...(typeof remote.epg === 'boolean' ? { epg: remote.epg } : {}),
+        ...(typeof remote.seriesAutoplay === 'boolean'
+            ? { seriesAutoplay: remote.seriesAutoplay }
+            : {}),
+        ...(typeof remote.playerUpNextCard === 'boolean'
+            ? { playerUpNextCard: remote.playerUpNextCard }
+            : {}),
+        ...(remote.playerEngine === 'auto' ||
+        remote.playerEngine === 'avplay' ||
+        remote.playerEngine === 'html5'
+            ? { playerEngine: remote.playerEngine }
+            : {}),
+        ...(remote.avplayBufferSeconds === 2 ||
+        remote.avplayBufferSeconds === 5 ||
+        remote.avplayBufferSeconds === 10
+            ? { avplayBufferSeconds: remote.avplayBufferSeconds }
+            : {}),
+    };
+}
+
+export async function pullSyncedSettings(
+    libraryUrl: string,
+    token: string,
+    signal?: AbortSignal
+): Promise<SyncedTvSettings | null> {
+    if (!libraryUrl) return null;
+    try {
+        const base = backendUrl(libraryUrl);
+        const res = await fetch(`${base}/v1/app-state/${SETTINGS_KEY}`, {
+            signal,
+            cache: 'no-store',
+            headers: headers(token),
+        });
+        if (!res.ok) return null;
+        const body = (await res.json()) as { value?: string | null };
+        if (!body?.value) return null;
+        const parsed = JSON.parse(body.value) as SyncedTvSettings;
+        return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+export async function pushSyncedSettings(
+    libraryUrl: string,
+    token: string,
+    settings: SyncedTvSettings,
+    signal?: AbortSignal
+): Promise<boolean> {
+    if (!libraryUrl) return false;
+    try {
+        const base = backendUrl(libraryUrl);
+        const res = await fetch(`${base}/v1/app-state/${SETTINGS_KEY}`, {
+            method: 'PUT',
+            signal,
+            headers: headers(token, true),
+            body: JSON.stringify({ value: JSON.stringify(settings) }),
+        });
+        return res.ok;
+    } catch {
+        return false;
+    }
+}

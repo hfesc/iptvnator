@@ -1,4 +1,5 @@
 import { TvSelect } from '@iptvnator/tv/ui';
+import { tvText } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
 import { FavoriteSources, favoritesFor } from './favorites';
 import { useCatalogSync } from './use-catalog-sync';
@@ -16,15 +17,18 @@ export function PageHeader({
         tv.route.kind,
         tv.reloadCatalog
     );
+    const lang = tv.data.language;
     const title = {
-        movies: 'Movies',
-        series: 'Series',
-        favorites: 'Favorites',
-        history: 'History',
-        search: 'Find your next story.',
-        live: 'Live television',
-        sources: 'Sources',
-        settings: 'Settings',
+        movies: tvText(lang, 'nav.movies'),
+        series: tvText(lang, 'nav.series'),
+        calendar: tvText(lang, 'nav.calendar'),
+        favorites: tvText(lang, 'nav.favorites'),
+        history: tvText(lang, 'nav.history'),
+        search: lang === 'en' ? 'Find your next story.' : 'Buscar no catálogo',
+        live: tvText(lang, 'nav.live'),
+        sources: tvText(lang, 'nav.sources'),
+        profiles: tvText(lang, 'nav.profiles'),
+        settings: tvText(lang, 'nav.settings'),
         home: '',
         detail: '',
         person: '',

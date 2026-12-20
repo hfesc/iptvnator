@@ -1,5 +1,9 @@
 import { TvSelect } from '@iptvnator/tv/ui';
-import type { UserData } from '@iptvnator/tv/util';
+import {
+    extractSyncedSettings,
+    pushSyncedSettings,
+} from '@iptvnator/tv/data-access';
+import { tvText, type UserData } from '@iptvnator/tv/util';
 import { useEffect, useState } from 'preact/hooks';
 import type { TvModel } from './use-tv';
 
@@ -8,7 +12,7 @@ type Category = 'layout' | 'epg' | 'playback';
 type Values = Partial<
     Pick<
         UserData,
-        'layout' | 'playerEngine' | 'avplayBufferSeconds' | Toggle
+        'layout' | 'language' | 'playerEngine' | 'avplayBufferSeconds' | Toggle
     >
 >;
 
@@ -54,7 +58,8 @@ function toggleValues(
 }
 
 function persistedValues(data: UserData, category: Category): Values {
-    if (category === 'layout') return { layout: data.layout };
+    if (category === 'layout')
+        return { layout: data.layout, language: data.language };
     if (category === 'playback')
         return {
             ...toggleValues(category, (field) => data[field]),
@@ -92,39 +97,53 @@ export function SettingsPreferences({
         const persist = async () => {
             setSaving(true);
             try {
-                await tv.update((data) =>
-                    category === 'layout'
-                        ? {
-                              ...data,
-                              layout:
-                                  draft.layout === 'shelf' ? 'shelf' : 'cinema',
-                          }
-                        : category === 'playback'
-                          ? {
-                                ...data,
-                                ...toggleValues(
-                                    category,
-                                    (field) => draft[field] === true
-                                ),
-                                playerEngine:
-                                    draft.playerEngine === 'avplay' ||
-                                    draft.playerEngine === 'html5'
-                                        ? draft.playerEngine
-                                        : 'auto',
-                                avplayBufferSeconds:
-                                    draft.avplayBufferSeconds === 2 ||
-                                    draft.avplayBufferSeconds === 10
-                                        ? draft.avplayBufferSeconds
-                                        : 5,
-                            }
-                          : {
-                                ...data,
-                                ...toggleValues(
-                                    category,
-                                    (field) => draft[field] === true
-                                ),
-                            }
-                );
+                let nextSnapshot: UserData | undefined;
+                await tv.update((data) => {
+                    nextSnapshot =
+                        category === 'layout'
+                            ? {
+                                  ...data,
+                                  layout:
+                                      draft.layout === 'shelf'
+                                          ? 'shelf'
+                                          : 'cinema',
+                                  language:
+                                      draft.language === 'en' ? 'en' : 'pt-BR',
+                              }
+                            : category === 'playback'
+                              ? {
+                                    ...data,
+                                    ...toggleValues(
+                                        category,
+                                        (field) => draft[field] === true
+                                    ),
+                                    playerEngine:
+                                        draft.playerEngine === 'avplay' ||
+                                        draft.playerEngine === 'html5'
+                                            ? draft.playerEngine
+                                            : 'auto',
+                                    avplayBufferSeconds:
+                                        draft.avplayBufferSeconds === 2 ||
+                                        draft.avplayBufferSeconds === 10
+                                            ? draft.avplayBufferSeconds
+                                            : 5,
+                                }
+                              : {
+                                    ...data,
+                                    ...toggleValues(
+                                        category,
+                                        (field) => draft[field] === true
+                                    ),
+                                };
+                    return nextSnapshot;
+                });
+                if (nextSnapshot?.library?.url) {
+                    void pushSyncedSettings(
+                        nextSnapshot.library.url,
+                        nextSnapshot.library.token,
+                        extractSyncedSettings(nextSnapshot)
+                    );
+                }
                 setSaved(true);
                 tv.setError('');
             } catch {
@@ -145,23 +164,49 @@ export function SettingsPreferences({
             <h2>{copy[category].title}</h2>
             <p class="muted">{copy[category].description}</p>
             {category === 'layout' ? (
-                <label>
-                    Home composition
-                    <TvSelect
-                        label="Home composition"
-                        focusKey="settings:layout:value"
-                        value={String(values.layout)}
-                        options={[
-                            { value: 'cinema', label: 'Кинозал · Cinema' },
-                            { value: 'shelf', label: 'Витрина · Showcase' },
-                        ]}
-                        onChange={(next) =>
-                            change({
-                                layout: next === 'shelf' ? 'shelf' : 'cinema',
-                            })
-                        }
-                    />
-                </label>
+                <>
+                    <label>
+                        {tvText(tv.data.language, 'settings.language')}
+                        <TvSelect
+                            label={tvText(
+                                tv.data.language,
+                                'settings.language'
+                            )}
+                            focusKey="settings:language:value"
+                            value={String(values.language ?? 'pt-BR')}
+                            options={[
+                                { value: 'pt-BR', label: 'Português (Brasil)' },
+                                { value: 'en', label: 'English' },
+                            ]}
+                            onChange={(next) =>
+                                change({
+                                    language: next === 'en' ? 'en' : 'pt-BR',
+                                })
+                            }
+                        />
+                    </label>
+                    <label>
+                        {tvText(tv.data.language, 'settings.homeComposition')}
+                        <TvSelect
+                            label={tvText(
+                                tv.data.language,
+                                'settings.homeComposition'
+                            )}
+                            focusKey="settings:layout:value"
+                            value={String(values.layout)}
+                            options={[
+                                { value: 'cinema', label: 'Кинозал · Cinema' },
+                                { value: 'shelf', label: 'Витрина · Showcase' },
+                            ]}
+                            onChange={(next) =>
+                                change({
+                                    layout:
+                                        next === 'shelf' ? 'shelf' : 'cinema',
+                                })
+                            }
+                        />
+                    </label>
+                </>
             ) : (
                 <>
                     {category === 'playback' ? (
@@ -247,9 +292,15 @@ export function SettingsPreferences({
                 disabled={saving}
                 data-focus={`settings:${category}:save`}
             >
-                {saving ? 'Saving…' : 'Save settings'}
+                {saving
+                    ? tvText(tv.data.language, 'settings.saving')
+                    : tvText(tv.data.language, 'settings.save')}
             </button>
-            {saved ? <p role="status">Settings saved on this TV.</p> : null}
+            {saved ? (
+                <p role="status">
+                    {tvText(tv.data.language, 'settings.saved')}
+                </p>
+            ) : null}
         </form>
     );
 }

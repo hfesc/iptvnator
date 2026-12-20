@@ -4,10 +4,12 @@ export type View =
     | 'live'
     | 'movies'
     | 'series'
+    | 'calendar'
     | 'favorites'
     | 'history'
     | 'search'
     | 'sources'
+    | 'profiles'
     | 'settings'
     | 'person'
     | 'detail';
@@ -16,10 +18,12 @@ export const mainNavigation: [View, string][] = [
     ['live', 'TV'],
     ['movies', 'Movies'],
     ['series', 'Series'],
+    ['calendar', 'Calendar'],
     ['favorites', 'Favorites'],
     ['history', 'History'],
     ['search', 'Search'],
     ['sources', 'Sources'],
+    ['profiles', 'Profiles'],
     ['settings', 'Settings'],
 ];
 export const isCollectionView = (view?: View) =>

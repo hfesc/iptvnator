@@ -15,6 +15,9 @@ import { useTv } from './use-tv';
 import { mainNavigation } from './navigation';
 import { Sources } from './forms';
 import { Settings } from './settings';
+import { CalendarScreen } from './calendar';
+import { ProfilesScreen } from './profiles';
+import { tvText, type TvMessageKey } from '@iptvnator/tv/util';
 import type { TvBuildInfo } from './about';
 import type { SettingsMemory } from './settings-navigation';
 import { Home, CatalogScreen } from './screens';
@@ -170,23 +173,40 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                     ip<span>tv</span>nator<small>TV EDITION</small>
                 </div>
                 <nav aria-label="Main navigation">
-                    {mainNavigation.map(([view, label]) => (
-                        <button
-                            data-focus={`nav:${view}`}
-                            aria-current={r.view === view ? 'page' : undefined}
-                            onClick={() => {
-                                homeActions.leave();
-                                tv.navigate(view);
-                            }}
-                        >
-                            <span class="nav-icon" aria-hidden="true">
-                                <TvIcon name={view} />
-                            </span>
-                            {label}
-                        </button>
-                    ))}
+                    {mainNavigation.map(([view, label]) => {
+                        const navKey = `nav.${view}` as TvMessageKey;
+                        const textLabel =
+                            view === 'search'
+                                ? tv.data.language === 'en'
+                                    ? 'Search'
+                                    : 'Buscar'
+                                : tvText(tv.data.language, navKey) || label;
+                        return (
+                            <button
+                                data-focus={`nav:${view}`}
+                                aria-current={
+                                    r.view === view ? 'page' : undefined
+                                }
+                                onClick={() => {
+                                    homeActions.leave();
+                                    tv.navigate(view);
+                                }}
+                            >
+                                <span class="nav-icon" aria-hidden="true">
+                                    <TvIcon name={view} />
+                                </span>
+                                {textLabel}
+                            </button>
+                        );
+                    })}
                 </nav>
                 <div class="side-caption">
+                    {tv.data.activeProfileName ? (
+                        <>
+                            👤 {tv.data.activeProfileName}
+                            <br />
+                        </>
+                    ) : null}
                     YOUR SOURCES.
                     <br />
                     YOUR SCREEN.
@@ -246,6 +266,10 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                     />
                 ) : r.view === 'sources' ? (
                     <Sources tv={tv} />
+                ) : r.view === 'calendar' ? (
+                    <CalendarScreen tv={tv} />
+                ) : r.view === 'profiles' ? (
+                    <ProfilesScreen tv={tv} />
                 ) : r.view === 'settings' ? (
                     <Settings
                         tv={tv}

@@ -3,7 +3,7 @@ import { restoreFocus } from '@iptvnator/tv/ui';
 import { hasSamsungAvPlay } from '@iptvnator/tv/data-access';
 import type { RefObject } from 'preact';
 import type { VodSequence } from './use-vod-sequence';
-import { episodeCode, mediaTitle } from '@iptvnator/tv/util';
+import { episodeCode, mediaTitle, tvText } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 import type { useLiveOverlay } from './live-overlay';
 import type { useSeriesDetails } from './use-series-details';
@@ -45,6 +45,14 @@ export function NativePlayerView({
         activePlayer?.currentTime ?? video.current?.currentTime ?? 0;
     const duration = activePlayer?.duration ?? video.current?.duration ?? 0;
     const bufferingPercent = activePlayer?.bufferingPercent ?? null;
+    const audioTracks = activePlayer?.audioTracks ?? [];
+    const subtitleTracks = activePlayer?.subtitleTracks ?? [];
+    const activeAudio = audioTracks.find(
+        (t) => t.index === activePlayer?.activeAudioTrack
+    );
+    const activeSubtitle = subtitleTracks.find(
+        (t) => t.index === activePlayer?.activeSubtitleTrack
+    );
     const hasProgressWarning = !!tv.progressSaveNotice.message;
     useLayoutEffect(() => {
         if (!current || !hasSamsungAvPlay()) return;
@@ -165,7 +173,7 @@ export function NativePlayerView({
                 >
                     <div class="player-top">
                         <button data-focus="player-back" onClick={back}>
-                            ← Back
+                            {tvText(tv.data.language, 'player.back')}
                         </button>
                         {current?.kind === 'live' ? (
                             <div class="actions">
@@ -301,6 +309,36 @@ export function NativePlayerView({
                                     Go to playlist
                                 </button>
                             ) : null}
+                            {audioTracks.length > 1 ? (
+                                    <button
+                                        data-focus="player-audio"
+                                        onClick={() =>
+                                            tv.player.current?.cycleAudioTrack()
+                                        }
+                                    >
+                                        {tvText(tv.data.language, 'player.audio')}
+                                        : {activeAudio?.label ?? 'Default'}
+                                    </button>
+                                ) : null}
+                                {subtitleTracks.length > 0 ? (
+                                    <button
+                                        data-focus="player-subtitles"
+                                        onClick={() =>
+                                            tv.player.current?.cycleSubtitleTrack()
+                                        }
+                                    >
+                                        {tvText(
+                                            tv.data.language,
+                                            'player.subtitles'
+                                        )}
+                                        :{' '}
+                                        {activeSubtitle?.label ??
+                                            tvText(
+                                                tv.data.language,
+                                                'player.off'
+                                            )}
+                                    </button>
+                            ) : null}
                             <button
                                 class="tv-toggle"
                                 aria-pressed={
@@ -334,7 +372,8 @@ export function NativePlayerView({
                         ) : null}
                         {bufferingPercent !== null ? (
                             <p role="status">
-                                Buffering (AVPlay)… {bufferingPercent}%
+                                {tvText(tv.data.language, 'player.buffering')}{' '}
+                                {bufferingPercent}%
                             </p>
                         ) : null}
                         {tv.player.current?.restoringPosition ? (

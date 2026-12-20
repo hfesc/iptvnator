@@ -65,6 +65,41 @@ export class NativePlayer {
     get bufferingPercent() {
         return this.avplay.isActive ? this.avplay.bufferingPercent : null;
     }
+    get audioTracks() {
+        return this.avplay.isActive ? this.avplay.audioTracks : [];
+    }
+    get subtitleTracks() {
+        return this.avplay.isActive ? this.avplay.subtitleTracks : [];
+    }
+    get activeAudioTrack() {
+        return this.avplay.isActive ? this.avplay.activeAudioTrack : null;
+    }
+    get activeSubtitleTrack() {
+        return this.avplay.isActive ? this.avplay.activeSubtitleTrack : null;
+    }
+    cycleAudioTrack() {
+        const tracks = this.audioTracks;
+        if (tracks.length < 2) return;
+        const idx = tracks.findIndex((t) => t.index === this.activeAudioTrack);
+        const next = tracks[(idx + 1) % tracks.length];
+        this.avplay.selectAudioTrack(next.index);
+    }
+    cycleSubtitleTrack() {
+        const tracks = this.subtitleTracks;
+        if (!tracks.length) return;
+        if (this.activeSubtitleTrack === null) {
+            this.avplay.selectSubtitleTrack(tracks[0].index);
+            return;
+        }
+        const idx = tracks.findIndex(
+            (t) => t.index === this.activeSubtitleTrack
+        );
+        if (idx < 0 || idx === tracks.length - 1) {
+            this.avplay.selectSubtitleTrack(null);
+        } else {
+            this.avplay.selectSubtitleTrack(tracks[idx + 1].index);
+        }
+    }
     private engine: TvPlayerEngine = 'auto';
     private bufferSeconds: TvBufferSeconds = 5;
     private displayRect?: AvPlayRect;

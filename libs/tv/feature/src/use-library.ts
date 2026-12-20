@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
+    applySyncedSettings,
     disconnectLibrary,
     LibraryError,
     mergeLibrary,
+    pullSyncedSettings,
     ServerLibrary,
 } from '@iptvnator/tv/data-access';
 import { LatestRequest, type UserData } from '@iptvnator/tv/util';
@@ -48,6 +50,11 @@ export function useLibrary(
             const result = source
                 ? await client.upload(source, job.signal)
                 : await client.read(job.signal);
+            const remoteSettings = await pullSyncedSettings(
+                result.settings.url,
+                result.settings.token,
+                job.signal
+            );
             if (!lane.current.owns(job)) return;
             await latest.current.update((current) => {
                 if (!lane.current.owns(job)) throw new Error('Cancelled');
@@ -59,7 +66,7 @@ export function useLibrary(
                     current.library?.instanceId ===
                         result.settings.instanceId &&
                     current.library.url === result.settings.url;
-                return mergeLibrary(
+                const merged = mergeLibrary(
                     same ? current : disconnectLibrary(current),
                     {
                         ...result.settings,
@@ -67,6 +74,9 @@ export function useLibrary(
                     },
                     result.sources
                 );
+                return remoteSettings
+                    ? applySyncedSettings(merged, remoteSettings)
+                    : merged;
             });
             if (lane.current.owns(job))
                 setStatus(

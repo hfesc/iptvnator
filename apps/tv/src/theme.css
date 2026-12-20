@@ -1075,6 +1075,71 @@ html.avplay-active #root,
 html.avplay-active .tv-app {
     background: transparent !important;
 }
+.profiles-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    margin-top: 24px;
+}
+.profile-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    min-width: 180px;
+    padding: 24px 20px;
+}
+.profile-avatar {
+    font-size: 42px;
+    line-height: 1;
+}
+.calendar-screen {
+    padding: 24px 36px;
+}
+.calendar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 24px;
+}
+.calendar-bucket {
+    margin-bottom: 28px;
+}
+.calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+    margin-top: 12px;
+}
+.calendar-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.calendar-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.calendar-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.badge-ok {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, 0.2);
+    color: #86efac;
+    font-size: 0.85em;
+}
 .native-player.preview {
     pointer-events: none;
 }

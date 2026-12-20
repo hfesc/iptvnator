@@ -9,6 +9,9 @@ import { M3uProvider } from './m3u';
 export * from './storage';
 export * from './player';
 export { hasSamsungAvPlay, type AvPlayRect } from './avplay';
+export * from './settings-sync';
+export * from './profiles';
+export * from './calendar';
 export { ProviderTransport };
 export {
     CATALOG_REFRESH_MS,

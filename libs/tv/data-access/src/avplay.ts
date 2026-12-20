@@ -12,6 +12,19 @@ export interface SamsungAvPlayListener {
     ondrmevent?: (drmEvent: string, drmData: unknown) => void;
 }
 
+export interface SamsungAvPlayTrackRaw {
+    type: 'VIDEO' | 'AUDIO' | 'TEXT' | string;
+    index: number;
+    extra_info?: string;
+}
+
+export interface AvPlayTrack {
+    type: 'AUDIO' | 'TEXT';
+    index: number;
+    language: string;
+    label: string;
+}
+
 export interface SamsungAvPlayApi {
     open(url: string): void;
     close(): void;
@@ -39,6 +52,10 @@ export interface SamsungAvPlayApi {
     getCurrentTime(): number;
     getDuration(): number;
     getState(): string;
+    getTotalTrackInfo?(): SamsungAvPlayTrackRaw[];
+    getCurrentStreamInfo?(): SamsungAvPlayTrackRaw[];
+    setSelectTrack?(type: 'AUDIO' | 'TEXT', index: number): void;
+    setSilentSubtitle?(silent: boolean): void;
     suspend?(): void;
     restore?(url?: string, resumeTime?: number, prepare?: boolean): void;
 }
@@ -85,6 +102,10 @@ export class SamsungAvPlaySession {
     paused = true;
     ended = false;
     bufferingPercent: number | null = null;
+    audioTracks: AvPlayTrack[] = [];
+    subtitleTracks: AvPlayTrack[] = [];
+    activeAudioTrack: number | null = null;
+    activeSubtitleTrack: number | null = null;
     private active = false;
     private generation = 0;
     private rect: AvPlayRect = { x: 0, y: 0, width: 1920, height: 1080 };
@@ -276,6 +297,7 @@ export class SamsungAvPlaySession {
                         avplay.play();
                         this.paused = false;
                         this.bufferingPercent = null;
+                        this.refreshTracks();
                         this.callbacks.onPlaying();
                         this.callbacks.onChanged();
                     } catch (err) {
@@ -387,9 +409,110 @@ export class SamsungAvPlaySession {
         }
     }
 
+    refreshTracks() {
+        const avplay = getSamsungAvPlay();
+        if (!avplay || !this.active || !avplay.getTotalTrackInfo) return;
+        try {
+            const raw = avplay.getTotalTrackInfo() ?? [];
+            const parseLabel = (
+                t: SamsungAvPlayTrackRaw,
+                fallbackIdx: number
+            ): { language: string; label: string } => {
+                let lang = '';
+                let channels = '';
+                if (t.extra_info) {
+                    try {
+                        const info = JSON.parse(t.extra_info) as Record<
+                            string,
+                            unknown
+                        >;
+                        lang = String(
+                            info['language'] ??
+                                info['track_lang'] ??
+                                info['lang'] ??
+                                ''
+                        ).trim();
+                        if (info['channels'])
+                            channels = ` ${String(info['channels'])}ch`;
+                    } catch {
+                        // extra_info can be non-JSON on older firmware.
+                    }
+                }
+                const language = lang || `Track ${fallbackIdx + 1}`;
+                return { language, label: `${language}${channels}` };
+            };
+            const audio: AvPlayTrack[] = [];
+            const text: AvPlayTrack[] = [];
+            for (const item of raw) {
+                if (item.type === 'AUDIO') {
+                    const parsed = parseLabel(item, audio.length);
+                    audio.push({
+                        type: 'AUDIO',
+                        index: item.index,
+                        ...parsed,
+                    });
+                } else if (item.type === 'TEXT') {
+                    const parsed = parseLabel(item, text.length);
+                    text.push({
+                        type: 'TEXT',
+                        index: item.index,
+                        ...parsed,
+                    });
+                }
+            }
+            this.audioTracks = audio;
+            this.subtitleTracks = text;
+            const current = avplay.getCurrentStreamInfo?.() ?? [];
+            const curAudio = current.find((c) => c.type === 'AUDIO');
+            const curText = current.find((c) => c.type === 'TEXT');
+            this.activeAudioTrack =
+                curAudio?.index ?? audio[0]?.index ?? null;
+            this.activeSubtitleTrack = curText?.index ?? null;
+        } catch {
+            // Track listing is optional if stream has not initialized demuxer yet.
+        }
+    }
+
+    selectAudioTrack(index: number) {
+        const avplay = getSamsungAvPlay();
+        if (!avplay || !this.active || !avplay.setSelectTrack) return;
+        try {
+            avplay.setSelectTrack('AUDIO', index);
+            this.activeAudioTrack = index;
+            this.callbacks.onChanged();
+        } catch {
+            tvLog().warn('player', `Could not switch audio track to ${index}`);
+        }
+    }
+
+    selectSubtitleTrack(index: number | null) {
+        const avplay = getSamsungAvPlay();
+        if (!avplay || !this.active) return;
+        try {
+            if (index === null) {
+                avplay.setSilentSubtitle?.(true);
+                this.activeSubtitleTrack = null;
+            } else {
+                avplay.setSilentSubtitle?.(false);
+                avplay.setSelectTrack?.('TEXT', index);
+                this.activeSubtitleTrack = index;
+            }
+            this.callbacks.onChanged();
+        } catch {
+            tvLog().warn(
+                'player',
+                `Could not switch subtitle track to ${String(index)}`
+            );
+        }
+    }
+
     stop() {
         this.generation++;
         this.bufferingPercent = null;
+        this.audioTracks = [];
+        this.subtitleTracks = [];
+        this.activeAudioTrack = null;
+        this.activeSubtitleTrack = null;
         this.paused = true;
         this.ended = false;
         this.currentTime = 0;
