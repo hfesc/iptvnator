@@ -10,6 +10,7 @@ import {
     getMediaVariants,
     mediaTitle,
     parseTitleVariant,
+    setCachedRatings,
     tvText,
     watchLabel,
     watchState,
@@ -59,7 +60,10 @@ export function Detail({
         })
             .then((r) => (r.ok ? r.json() : null))
             .then((data) => {
-                if (!abort.signal.aborted && data) setExtRatings(data);
+                if (!abort.signal.aborted && data) {
+                    setExtRatings(data);
+                    setCachedRatings(item, data);
+                }
             })
             .catch(() => undefined);
         return () => abort.abort();
@@ -176,7 +180,7 @@ export function Detail({
                             ) : null}
                         </div>
                     ) : null}
-                    {variants.length > 1 ? (
+                    {item.kind === 'movie' || item.kind === 'series' ? (
                         <div
                             class="variant-selector"
                             role="group"
@@ -184,32 +188,37 @@ export function Detail({
                             data-tv-horizontal
                         >
                             <span class="variant-heading">Versão:</span>
-                            {variants.map((v) => {
-                                const label =
-                                    (typeof v.raw?.['__variantLabel'] ===
-                                        'string' &&
-                                        v.raw['__variantLabel']) ||
-                                    parseTitleVariant(v.title).label;
-                                const active = v.id === item.id;
-                                return (
-                                    <button
-                                        key={v.id}
-                                        class="variant-btn"
-                                        aria-pressed={active ? 'true' : 'false'}
-                                        onClick={() =>
-                                            tv.open({
-                                                ...v,
-                                                raw: {
-                                                    ...v.raw,
-                                                    __variants: variants,
-                                                },
-                                            })
-                                        }
-                                    >
-                                        {label}
-                                    </button>
-                                );
-                            })}
+                            {(variants.length > 0 ? variants : [item]).map(
+                                (v) => {
+                                    const label =
+                                        (typeof v.raw?.['__variantLabel'] ===
+                                            'string' &&
+                                            v.raw['__variantLabel']) ||
+                                        parseTitleVariant(v.title).label;
+                                    const active = v.id === item.id;
+                                    return (
+                                        <button
+                                            key={v.id}
+                                            class="variant-btn"
+                                            aria-pressed={
+                                                active ? 'true' : 'false'
+                                            }
+                                            onClick={() => {
+                                                if (variants.length <= 1) return;
+                                                tv.open({
+                                                    ...v,
+                                                    raw: {
+                                                        ...v.raw,
+                                                        __variants: variants,
+                                                    },
+                                                });
+                                            }}
+                                        >
+                                            {label}
+                                        </button>
+                                    );
+                                }
+                            )}
                         </div>
                     ) : null}
                     <TvDescription
@@ -234,12 +243,19 @@ export function Detail({
                                 }
                             >
                                 {action.kind === 'caught-up'
-                                    ? 'Caught up · Watch again'
+                                    ? tv.data.language === 'en'
+                                        ? 'Caught up · Watch again'
+                                        : 'Em dia · Assistir novamente'
                                     : action.kind === 'start'
-                                      ? 'Start'
+                                      ? tv.data.language === 'en'
+                                          ? 'Start'
+                                          : 'Iniciar'
                                       : action.kind === 'resume'
                                         ? watchLabel(action.progress)
-                                        : 'Continue'}{' '}
+                                        : tvText(
+                                              tv.data.language,
+                                              'hero.continue'
+                                          )}{' '}
                                 · {episodeCode(action.item)} ▶
                             </button>
                         ) : null}

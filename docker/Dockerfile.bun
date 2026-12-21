@@ -1,0 +1,35 @@
+# Bun-powered IPTVnator TV + Web Backend image.
+# Serves the Preact TV Cinema UI at root / (retiring the legacy Angular PWA/SW)
+# and runs web-backend on Bun + native bun:sqlite with zero C++ native addons.
+FROM oven/bun:1-alpine
+
+RUN apk add --no-cache gettext 'nginx>=1.30.7-r0'
+
+WORKDIR /opt/iptvnator
+
+ENV PORT=3000
+ENV BACKEND_URL=/api
+ENV CLIENT_URL=http://localhost:4333
+ENV IPTVNATOR_STORAGE=server
+ENV IPTVNATOR_DATA_DIR=/data
+
+# Expects prebuilt dist/apps/tv and dist/apps/web-backend in build context.
+COPY dist/apps/tv /usr/share/nginx/html
+COPY dist/apps/web-backend ./web-backend
+COPY docker/bun-sqlite-shim.cjs ./web-backend/node_modules/better-sqlite3/index.js
+COPY docker/nginx.bun.conf /etc/nginx/http.d/default.conf.template
+COPY docker/docker-entrypoint.bun.sh /usr/local/bin/iptvnator-entrypoint
+
+RUN printf '{"name":"better-sqlite3","version":"12.0.0","main":"index.js"}\n' \
+        > ./web-backend/node_modules/better-sqlite3/package.json \
+    && chmod +x /usr/local/bin/iptvnator-entrypoint \
+    && mkdir -p /data
+
+VOLUME ["/data"]
+
+EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD wget -qO- http://127.0.0.1/api/health >/dev/null || exit 1
+
+CMD ["iptvnator-entrypoint"]

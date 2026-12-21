@@ -69,17 +69,46 @@ function dedupe(items: Media[]): Media[] {
     return result;
 }
 
-export function pickPopular(items: Media[], limit = 16): Media[] {
+function normalizeLookupTitle(title: string): string {
+    return title
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+}
+
+function trendingRankFor(
+    item: Media,
+    trendingRanks?: Map<string, number>
+): number {
+    if (!trendingRanks || trendingRanks.size === 0) return Infinity;
+    const tmdbId = item.metadata?.tmdbId ?? item.raw?.['tmdb_id'];
+    if (tmdbId) {
+        const byId = trendingRanks.get(`id:${String(tmdbId)}`);
+        if (byId !== undefined) return byId;
+    }
+    const byTitle = trendingRanks.get(normalizeLookupTitle(item.title));
+    return byTitle ?? Infinity;
+}
+
+export function pickPopular(
+    items: Media[],
+    limit = 16,
+    trendingRanks?: Map<string, number>
+): Media[] {
     const unique = dedupe(items);
     return unique
         .map((item, index) => ({
             item,
             index,
+            trend: trendingRankFor(item, trendingRanks),
             rating: extractRating(item),
             year: extractYear(item),
             added: item.addedAt || 0,
         }))
         .sort((a, b) => {
+            if (a.trend !== b.trend) return a.trend - b.trend;
             if (b.rating !== a.rating) return b.rating - a.rating;
             if (b.year !== a.year) return b.year - a.year;
             if (b.added !== a.added) return b.added - a.added;

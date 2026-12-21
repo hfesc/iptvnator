@@ -135,17 +135,36 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                 : tv.home,
     };
     const element = video.current;
+    const isPaused = tv.player.current?.paused ?? element?.paused ?? true;
     const controls = usePlayerControls(
         tv.fullscreen,
-        !!overlay.panel || (element?.paused ?? true)
+        !!overlay.panel || isPaused
     );
     const openSources = () => {
         homeActions.leave();
         tv.navigate('sources');
     };
+    const ui = tv.data.uiFlags;
+    const uiClasses = [
+        `tv-app`,
+        tv.data.layout,
+        ui?.theme === 'cinema' ? 'ui-theme-cinema' : '',
+        ui?.floatingSidebar === false ? 'ui-classic-sidebar' : '',
+        ui?.topNav === false ? 'ui-no-top-nav' : '',
+        ui?.heroBillboard === false ? 'ui-no-hero' : '',
+        ui?.posterRatings === false ? 'ui-no-poster-ratings' : '',
+        ui?.widescreenResume === false ? 'ui-portrait-resume' : '',
+    ]
+        .filter(Boolean)
+        .join(' ');
+    const uiStyle =
+        ui?.accentColor && /^#[0-9a-f]{3,8}$/i.test(ui.accentColor)
+            ? `--tv-accent: ${ui.accentColor};`
+            : undefined;
     return (
         <div
-            class={`tv-app ${tv.data.layout}`}
+            class={uiClasses}
+            style={uiStyle}
             onMouseMove={(event) => {
                 if (!event.movementX && !event.movementY) return;
                 const button = (event.target as HTMLElement).closest('button');
@@ -170,11 +189,11 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                                 autoFocus
                                 onClick={() => void tv.retryStorage()}
                             >
-                                Retry reading saved data
+                                Tentar novamente
                             </button>
                         </>
                     ) : (
-                        <p role="status">Loading saved TV data…</p>
+                        <p role="status">Carregando dados salvos…</p>
                     )}
                 </section>
             ) : null}
@@ -224,9 +243,9 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                             <br />
                         </>
                     ) : null}
-                    YOUR SOURCES.
+                    SUAS FONTES.
                     <br />
-                    YOUR SCREEN.
+                    SUA TELA.
                 </div>
             </aside>
             <main

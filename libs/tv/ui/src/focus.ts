@@ -73,6 +73,11 @@ export function installRemote(
     registerTvKeys();
     let lastMove = 0;
     let spaceHandled = false;
+    let backLatchedKey = '';
+    let lastBackAt = 0;
+    const resetBackLatch = () => {
+        backLatchedKey = '';
+    };
     const handler = (event: KeyboardEvent) => {
         const code = event.keyCode;
         const direction =
@@ -86,6 +91,15 @@ export function installRemote(
             )[code] ?? event.key;
         if (isBackKey(event) && !backspaceEdits(event)) {
             event.preventDefault();
+            const now = Date.now();
+            const backKeyId = code ? String(code) : event.key;
+            if (
+                event.repeat ||
+                (backLatchedKey === backKeyId && now - lastBackAt < 250)
+            )
+                return;
+            backLatchedKey = backKeyId;
+            lastBackAt = now;
             back();
             return;
         }
@@ -117,24 +131,38 @@ export function installRemote(
         )
             return;
         event.preventDefault();
-        if (event.repeat && Date.now() - lastMove < 75) return;
+        const minRepeatMs = horizontal ? 80 : 112;
+        if (event.repeat && Date.now() - lastMove < minRepeatMs) return;
         lastMove = Date.now();
         const row = horizontal && from?.closest('[data-tv-horizontal]');
         if (row) {
             const items = Array.from(
                 row.querySelectorAll<HTMLElement>(selectors)
-            );
+            ).filter((e) => !!e.offsetWidth && !e.closest('[hidden]'));
             const index = items.indexOf(from);
             const target = items[index + (direction === 'ArrowRight' ? 1 : -1)];
-            target?.focus();
-            target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-            return;
+            if (target) {
+                target.focus();
+                target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                return;
+            }
+            // At the start/end of a horizontal row, fall through to spatial
+            // navigation so Left can enter the sidebar and Right can reach adjacent groups.
         }
+        const modal = document.querySelector('[data-tv-modal]');
+        const fromAside = !modal && !fullscreen() ? from?.closest('aside') : null;
+        const fromMain = !modal && !fullscreen() ? from?.closest('main') : null;
+        // Vertical D-pad stays within its zone (sidebar vs main content) so
+        // ArrowDown from TopNav/Hero never gets hijacked by the left sidebar.
         const root =
-            document.querySelector('[data-tv-modal]') ??
+            modal ??
             (fullscreen()
                 ? document.querySelector('.native-player.fullscreen')
-                : document);
+                : !horizontal && fromAside
+                  ? fromAside
+                  : !horizontal && fromMain
+                    ? fromMain
+                    : document);
         const candidates = Array.from(
             root?.querySelectorAll<HTMLElement>(selectors) ?? []
         ).filter(
@@ -170,15 +198,26 @@ export function installRemote(
     };
     // Match the handled keydown even if focus or fullscreen changed meanwhile.
     const keyup = (event: KeyboardEvent) => {
+        if (isBackKey(event)) {
+            backLatchedKey = '';
+            return;
+        }
         if (event.key !== ' ') return;
         if (spaceHandled) event.preventDefault();
         spaceHandled = false;
     };
+    const onVisibility = () => {
+        if (document.hidden) resetBackLatch();
+    };
     document.addEventListener('keydown', handler);
     document.addEventListener('keyup', keyup);
+    window.addEventListener('blur', resetBackLatch);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
         document.removeEventListener('keydown', handler);
         document.removeEventListener('keyup', keyup);
+        window.removeEventListener('blur', resetBackLatch);
+        document.removeEventListener('visibilitychange', onVisibility);
     };
 }
 

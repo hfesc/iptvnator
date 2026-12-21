@@ -59,17 +59,18 @@ export function FavoriteSources({
     tv: TvModel;
     cancel: () => void;
 }) {
+    const isEn = tv.data.language === 'en';
     const source = tv.data.sources.find((s) => s.id === tv.data.activeId);
     return (
         <TvSelect
-            label="Favorite sources"
+            label={isEn ? 'Favorite sources' : 'Fontes dos favoritos'}
             focusKey="favorite-sources"
             value={tv.data.favoriteScope}
             options={[
-                { value: 'all', label: 'All playlists' },
+                { value: 'all', label: isEn ? 'All playlists' : 'Todas as listas' },
                 {
                     value: 'current',
-                    label: `Current · ${source?.name ?? 'No playlist selected'}`,
+                    label: `${isEn ? 'Current' : 'Atual'} · ${source?.name ?? (isEn ? 'No playlist selected' : 'Nenhuma lista selecionada')}`,
                 },
             ]}
             onChange={(value) =>
@@ -85,12 +86,18 @@ export function Favorites({
     tv: TvModel;
     actions: { open: (item: Media) => void; leave: () => void };
 }) {
+    const isEn = tv.data.language === 'en';
     const kind = tv.route.kind;
     const items = favoritesFor(tv, kind);
+    const localizedTabs = [
+        ['movie', isEn ? 'Movies' : 'Filmes'],
+        ['series', isEn ? 'Series' : 'Séries'],
+        ['live', isEn ? 'TV' : 'TV ao Vivo'],
+    ] as const;
     return (
         <>
             <div class="favorite-types" role="group" aria-label="Favorite type">
-                {tabs.map(([value, label]) => (
+                {localizedTabs.map(([value, label]) => (
                     <button
                         data-focus={`favorites:${value}`}
                         aria-pressed={kind === value}
@@ -138,21 +145,33 @@ export function Favorites({
                 <Empty>
                     {tv.data.favoriteScope === 'current' ? (
                         <>
-                            <p>No favorites in this playlist.</p>
+                            <p>
+                                {isEn
+                                    ? 'No favorites in this playlist.'
+                                    : 'Nenhum favorito nesta lista.'}
+                            </p>
                             <button
                                 onClick={() =>
                                     void saveScope(tv, 'all', actions.leave)
                                 }
                             >
-                                Show all playlists
+                                {isEn
+                                    ? 'Show all playlists'
+                                    : 'Mostrar todas as listas'}
                             </button>
                         </>
                     ) : kind === 'live' ? (
-                        'Save a channel to see it here.'
+                        isEn
+                            ? 'Save a channel to see it here.'
+                            : 'Salve um canal para vê-lo aqui.'
                     ) : kind === 'series' ? (
-                        'Save a series or episode to see it here.'
-                    ) : (
+                        isEn
+                            ? 'Save a series or episode to see it here.'
+                            : 'Salve uma série ou episódio para vê-lo aqui.'
+                    ) : isEn ? (
                         'Save a movie to see it here.'
+                    ) : (
+                        'Salve um filme para vê-lo aqui.'
                     )}
                 </Empty>
             ) : null}

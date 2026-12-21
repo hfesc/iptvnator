@@ -130,35 +130,40 @@ small {
     height: 100vh;
     overflow: hidden;
 }
+/* Tizen engines can under-report 100vh; pin exact 1080p canvas height. */
+.tizen-tv .tv-app,
+.tizen-tv main {
+    height: 1080px;
+}
 aside {
     position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 84px;
+    left: 16px;
+    top: 20px;
+    bottom: 20px;
+    width: 76px;
     z-index: 15;
-    padding: var(--tv-safe-y) 10px;
-    background: #0b0b0b;
-    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    padding: 20px 10px;
+    border-radius: 22px;
+    background: rgba(18, 18, 20, 0.88);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: 0 20px 54px rgba(0, 0, 0, 0.65);
     display: flex;
     flex-direction: column;
     overflow: hidden;
     transition:
-        width 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+        width 0.2s cubic-bezier(0.22, 1, 0.36, 1),
         box-shadow 0.2s ease-out,
         background 0.2s ease-out;
 }
 aside:hover,
 aside:focus-within {
-    width: 248px;
-    padding: var(--tv-safe-y) 16px;
-    background: linear-gradient(
-        90deg,
-        rgba(10, 10, 10, 0.98) 0%,
-        rgba(18, 18, 18, 0.96) 85%,
-        rgba(20, 20, 20, 0.9) 100%
-    );
-    box-shadow: 24px 0 60px rgba(0, 0, 0, 0.8);
+    width: 256px;
+    padding: 20px 16px;
+    background: rgba(14, 14, 16, 0.96);
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow: 24px 0 64px rgba(0, 0, 0, 0.85);
 }
 .wordmark {
     display: flex;
@@ -267,48 +272,61 @@ aside:focus-within .side-caption {
 }
 main {
     position: relative;
-    margin-left: 84px;
+    margin-left: 108px;
     height: 100vh;
     overflow: auto;
     padding: var(--tv-safe-y) var(--tv-safe-x);
 }
-/* Netflix-style top navigation tabs */
+main.profiles-fullscreen {
+    margin-left: 0;
+    background: radial-gradient(
+        ellipse at 50% 0%,
+        rgba(229, 9, 20, 0.18) 0%,
+        var(--tv-bg) 62%
+    );
+}
+/* Nuvio / Netflix floating glass top navigation */
 .top-nav {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 24px;
     margin-bottom: var(--tv-space-3);
-    padding-bottom: 8px;
+    padding-bottom: 4px;
     position: relative;
     z-index: 3;
 }
 .top-nav-tabs {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
     overflow-x: auto;
-    padding: 8px 4px;
-    margin: -8px -4px;
+    padding: 6px;
+    border-radius: 999px;
+    background: rgba(20, 20, 22, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
 }
 .top-nav-tab {
     background: transparent;
     color: var(--tv-muted);
     font-size: var(--tv-type-meta);
     font-weight: 600;
-    padding: 10px 22px;
-    min-height: 52px;
-    border-radius: 6px 6px 0 0;
+    padding: 10px 24px;
+    min-height: 48px;
+    border-radius: 999px;
     white-space: nowrap;
 }
 .top-nav-tab:hover {
     color: var(--tv-text);
-    background: rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.08);
 }
 .top-nav-tab[aria-current='page'] {
-    color: var(--tv-text);
+    color: #ffffff;
     font-weight: 800;
-    background: transparent;
+    background: rgba(229, 9, 20, 0.92);
+    box-shadow: none;
 }
 .top-nav-utils {
     display: flex;
@@ -504,17 +522,60 @@ header .tv-select {
     margin-left: 18px;
 }
 .hero {
-    min-height: 490px;
-    padding: 52px 0 72px;
+    min-height: 510px;
+    padding: 44px 0 64px;
     position: relative;
-    margin-bottom: 44px;
+    margin-bottom: 40px;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
 }
 .hero-copy {
-    max-width: 640px;
+    max-width: 740px;
     position: relative;
     z-index: 1;
+}
+.hero-meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 18px;
+}
+.hero-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: var(--tv-type-eyebrow);
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+}
+.hero-pill-rating {
+    background: rgba(245, 197, 24, 0.18);
+    border-color: rgba(245, 197, 24, 0.55);
+    color: #f5c518;
+}
+.hero-pill-accent {
+    background: rgba(229, 9, 20, 0.22);
+    border-color: rgba(229, 9, 20, 0.65);
+    color: #ffffff;
+}
+.hero-pill-muted {
+    color: var(--tv-muted);
+    background: rgba(255, 255, 255, 0.06);
+}
+.hero-btn-glass {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    backdrop-filter: blur(10px);
+}
+section > h2 {
+    border-left: 4px solid var(--tv-accent);
+    padding-left: 14px;
+    line-height: 1.15;
 }
 .hero h1 {
     font-family: var(--tv-font-sans);
@@ -608,8 +669,8 @@ header .tv-select {
     margin: -24px -16px 0;
 }
 .rail > .poster-card {
-    width: 192px;
-    min-width: 192px;
+    width: 214px;
+    min-width: 214px;
     margin-right: var(--tv-card-gap);
 }
 .poster-card,
@@ -630,10 +691,10 @@ header .tv-select {
     height: 0;
     padding-top: 150%;
     display: block;
-    background: linear-gradient(145deg, #2a2a2a, #171717);
+    background: linear-gradient(145deg, #252528, #141416);
     position: relative;
     overflow: hidden;
-    border-radius: 8px;
+    border-radius: 12px;
     margin-bottom: 14px;
 }
 .poster-art img {
@@ -668,18 +729,33 @@ header .tv-select {
     letter-spacing: 0.06em;
     color: var(--tv-text);
 }
-.poster-rating {
+.poster-ratings-stack {
     position: absolute;
     z-index: 2;
-    top: 10px;
-    right: 10px;
-    background: rgba(14, 14, 14, 0.88);
+    top: 8px;
+    right: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+}
+.poster-rating {
+    background: rgba(14, 14, 14, 0.9);
     border: 1px solid rgba(245, 197, 24, 0.55);
     color: #f5c518;
-    padding: 3px 9px;
+    padding: 2px 8px;
     border-radius: 6px;
-    font-size: 17px;
+    font-size: 15px;
     font-weight: 800;
+    line-height: 1.25;
+}
+.poster-rating-rt {
+    border-color: rgba(250, 50, 10, 0.6);
+    color: #ff6b4a;
+}
+.poster-rating-mc {
+    border-color: rgba(102, 204, 51, 0.6);
+    color: #86efac;
 }
 .external-ratings {
     display: flex;
@@ -767,10 +843,15 @@ header .tv-select {
     min-width: 0;
     flex: none;
 }
+/* NuvioTVSmart 16:9 widescreen Continue Watching cards */
 .rail > .resume-entry {
-    width: 192px;
-    min-width: 192px;
+    width: 340px;
+    min-width: 340px;
     margin-right: var(--tv-card-gap);
+}
+.rail > .resume-entry .poster-art {
+    padding-top: 56.25%;
+    border-radius: 14px;
 }
 .resume-card {
     width: 100%;
@@ -1505,6 +1586,7 @@ main.profiles-fullscreen {
     width: 100%;
     height: 100%;
     object-fit: contain;
+    transition: transform 0.2s ease-out;
 }
 .native-player.fullscreen {
     left: 0 !important;
@@ -1512,6 +1594,7 @@ main.profiles-fullscreen {
     width: 100vw !important;
     height: 100vh !important;
     z-index: 20;
+    overflow: hidden;
 }
 .player-controls {
     position: absolute;
@@ -1527,6 +1610,16 @@ main.profiles-fullscreen {
         rgba(0, 0, 0, 0.94) 100%
     );
     padding: var(--tv-safe-y) var(--tv-safe-x);
+    transition: opacity 0.28s ease-out;
+}
+.player-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+.player-btn-icon {
+    flex-shrink: 0;
 }
 .player-top {
     display: flex;
@@ -2019,4 +2112,84 @@ main.profiles-fullscreen {
     background: var(--tv-surface);
     padding: 18px 24px;
     margin-bottom: 24px;
+}
+/* Stremio-style 1s transient player feedback pill */
+.player-indicator-pill {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 12;
+    background: rgba(13, 13, 13, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    padding: 14px 28px;
+    border-radius: 999px;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    pointer-events: none;
+}
+/* TheIntroDB Skip Intro / Recap / Outro floating button */
+.player-skip-btn {
+    position: absolute;
+    right: 56px;
+    bottom: 210px;
+    z-index: 11;
+    background: rgba(20, 20, 20, 0.9);
+    border: 2px solid rgba(255, 255, 255, 0.75);
+    color: #ffffff;
+    font-weight: 800;
+    padding: 12px 26px;
+    border-radius: 10px;
+}
+.player-time-toggle {
+    background: transparent;
+    border: 0;
+    min-height: auto;
+    padding: 2px 8px;
+    color: var(--tv-muted);
+    font-size: inherit;
+    font-weight: 600;
+}
+.player-time-toggle:hover {
+    color: var(--tv-text);
+    background: rgba(255, 255, 255, 0.08);
+}
+/* Backend-synced visual feature toggles */
+.tv-app.ui-theme-cinema {
+    --tv-bg: #141414;
+    --tv-surface: #1f1f1f;
+    --tv-control: #2b2b2b;
+    --tv-control-hover: #3a3a3a;
+}
+.tv-app.ui-classic-sidebar aside {
+    left: 0;
+    top: 0;
+    bottom: 0;
+    border-radius: 0;
+    border: 0;
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    background: #0b0b0b;
+    backdrop-filter: none;
+    box-shadow: none;
+}
+.tv-app.ui-classic-sidebar main {
+    margin-left: 84px;
+}
+.tv-app.ui-no-top-nav .top-nav {
+    display: none;
+}
+.tv-app.ui-no-hero .hero {
+    display: none;
+}
+.tv-app.ui-no-poster-ratings .poster-ratings-stack {
+    display: none;
+}
+.tv-app.ui-portrait-resume .rail > .resume-entry {
+    width: 214px;
+    min-width: 214px;
+}
+.tv-app.ui-portrait-resume .rail > .resume-entry .poster-art {
+    padding-top: 150%;
 }

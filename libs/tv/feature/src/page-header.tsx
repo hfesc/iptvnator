@@ -44,6 +44,7 @@ export function PageHeader({
         view === 'live' ||
         view === 'movies' ||
         view === 'series';
+    if (view === 'profiles') return null;
     if (isPrimaryTab && !sync) {
         return null;
     }
@@ -56,7 +57,7 @@ export function PageHeader({
                     }
                     onClick={tv.back}
                 >
-                    ← Back
+                    {tvText(lang, 'player.back')}
                 </button>
             ) : (
                 <div class="page-heading">
@@ -64,8 +65,21 @@ export function PageHeader({
                     {count !== undefined ? (
                         <span class="catalog-count">
                             {count}{' '}
-                            {tv.route.kind === 'live' ? 'channel' : 'title'}
-                            {count === 1 ? '' : 's'}
+                            {lang === 'en'
+                                ? tv.route.kind === 'live'
+                                    ? count === 1
+                                        ? 'channel'
+                                        : 'channels'
+                                    : count === 1
+                                      ? 'title'
+                                      : 'titles'
+                                : tv.route.kind === 'live'
+                                  ? count === 1
+                                      ? 'canal'
+                                      : 'canais'
+                                  : count === 1
+                                    ? 'título'
+                                    : 'títulos'}
                         </span>
                     ) : null}
                 </div>
@@ -82,20 +96,26 @@ export function PageHeader({
                         aria-busy={sync.busy ? 'true' : undefined}
                         onClick={sync.update}
                     >
-                        Update now
+                        {lang === 'en' ? 'Update now' : 'Atualizar agora'}
                     </button>
                 </div>
             ) : null}
             {view === 'home' || view === 'history' ? (
-                <span class="home-scope">All sources</span>
+                <span class="home-scope">
+                    {lang === 'en' ? 'All sources' : 'Todas as fontes'}
+                </span>
             ) : view === 'favorites' ? (
                 <FavoriteSources tv={tv} cancel={cancelOpening} />
             ) : (
                 <TvSelect
-                    label="Active source"
+                    label={lang === 'en' ? 'Active source' : 'Fonte ativa'}
                     focusKey="source-picker"
                     value={tv.data.activeId}
-                    placeholder="No source connected"
+                    placeholder={
+                        lang === 'en'
+                            ? 'No source connected'
+                            : 'Nenhuma fonte conectada'
+                    }
                     options={tv.data.sources.map((s) => ({
                         value: s.id,
                         label: `${s.name} · ${s.provider.toUpperCase()}`,

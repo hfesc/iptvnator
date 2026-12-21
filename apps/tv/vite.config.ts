@@ -61,7 +61,22 @@ export default defineConfig({
                 replacement: resolve(workspace, paths[find][0]),
             })),
     },
-    server: { port: 4310, strictPort: true },
+    server: {
+        port: 4310,
+        strictPort: true,
+        proxy: {
+            '/api': {
+                target: process.env['TV_DEV_API'] || 'https://iptv.hfesc.dev',
+                changeOrigin: true,
+                secure: true,
+                headers: process.env['TV_DEV_TOKEN']
+                    ? {
+                          Authorization: `Bearer ${process.env['TV_DEV_TOKEN']}`,
+                      }
+                    : undefined,
+            },
+        },
+    },
     build: {
         outDir: '../../dist/apps/tv',
         emptyOutDir: true,

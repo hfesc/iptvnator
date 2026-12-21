@@ -7,7 +7,7 @@ export function usePlayerControls(fullscreen: boolean, paused: boolean) {
         setVisible(true);
         clearTimeout(timer.current);
         if (fullscreen && !paused)
-            timer.current = setTimeout(() => setVisible(false), 5000);
+            timer.current = setTimeout(() => setVisible(false), 4000);
     };
     useEffect(() => {
         reveal();
@@ -25,11 +25,15 @@ export function usePlayerControls(fullscreen: boolean, paused: boolean) {
             }
             reveal();
         };
+        const move = (event: MouseEvent) => {
+            if (!event.movementX && !event.movementY) return;
+            reveal();
+        };
         document.addEventListener('keydown', key, true);
-        document.addEventListener('mousemove', reveal);
+        document.addEventListener('mousemove', move);
         return () => {
             document.removeEventListener('keydown', key, true);
-            document.removeEventListener('mousemove', reveal);
+            document.removeEventListener('mousemove', move);
         };
     }, [fullscreen, paused]);
     return { visible, reveal };

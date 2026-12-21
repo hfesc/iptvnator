@@ -22,7 +22,9 @@ export function isBackKey(event: { key: string; keyCode: number }): boolean {
     return (
         event.keyCode === tvBackCodes.webos ||
         event.keyCode === tvBackCodes.tizen ||
-        ['Escape', 'BrowserBack', 'Backspace'].includes(event.key)
+        ['Escape', 'BrowserBack', 'Backspace', 'XF86Back', 'GoBack'].includes(
+            event.key
+        )
     );
 }
 
@@ -33,7 +35,12 @@ export const tvMediaKeys = [
     { name: 'MediaRewind', code: 412, action: 'rewind' },
     { name: 'MediaFastForward', code: 417, action: 'forward' },
     { name: 'MediaPlayPause', code: 10252, action: 'toggle' },
+    { name: 'Info', code: 457, action: 'info' },
+    { name: 'ChannelUp', code: 427, action: 'channelUp' },
+    { name: 'ChannelDown', code: 428, action: 'channelDown' },
 ] as const;
 export type TvMediaAction = (typeof tvMediaKeys)[number]['action'];
-export const mediaKeyAction = (code: number): TvMediaAction | undefined =>
-    tvMediaKeys.find((key) => key.code === code)?.action;
+export const mediaKeyAction = (code: number): TvMediaAction | undefined => {
+    if (code === 165) return 'info';
+    return tvMediaKeys.find((key) => key.code === code)?.action;
+};

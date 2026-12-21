@@ -4,8 +4,10 @@ import type {
     TvBufferSeconds,
     TvLanguage,
     TvPlayerEngine,
+    TvUiFlags,
     UserData,
 } from '@iptvnator/tv/util';
+import { defaultUiFlags } from '@iptvnator/tv/util';
 import { backendUrl } from './backend';
 
 export interface SyncedTvSettings {
@@ -21,6 +23,7 @@ export interface SyncedTvSettings {
     liveFormat?: LiveStreamFormat;
     autoSelectLastProfile?: boolean;
     omdbApiKey?: string;
+    uiFlags?: Partial<TvUiFlags>;
     updatedAt?: number;
 }
 
@@ -47,6 +50,7 @@ export function extractSyncedSettings(data: UserData): SyncedTvSettings {
         liveFormat: data.liveFormat,
         autoSelectLastProfile: data.autoSelectLastProfile,
         omdbApiKey: data.omdbApiKey,
+        uiFlags: data.uiFlags ?? defaultUiFlags(),
         updatedAt: Date.now(),
     };
 }
@@ -109,6 +113,43 @@ export function applySyncedSettings(
             : {}),
         ...(typeof remote.omdbApiKey === 'string'
             ? { omdbApiKey: remote.omdbApiKey }
+            : {}),
+        ...(remote.uiFlags && typeof remote.uiFlags === 'object'
+            ? {
+                  uiFlags: {
+                      ...defaultUiFlags(),
+                      ...(data.uiFlags ?? {}),
+                      ...(remote.uiFlags.theme === 'oled' ||
+                      remote.uiFlags.theme === 'cinema'
+                          ? { theme: remote.uiFlags.theme }
+                          : {}),
+                      ...(typeof remote.uiFlags.accentColor === 'string' &&
+                      /^#[0-9a-f]{3,8}$/i.test(remote.uiFlags.accentColor)
+                          ? { accentColor: remote.uiFlags.accentColor }
+                          : {}),
+                      ...(typeof remote.uiFlags.floatingSidebar === 'boolean'
+                          ? { floatingSidebar: remote.uiFlags.floatingSidebar }
+                          : {}),
+                      ...(typeof remote.uiFlags.topNav === 'boolean'
+                          ? { topNav: remote.uiFlags.topNav }
+                          : {}),
+                      ...(typeof remote.uiFlags.heroBillboard === 'boolean'
+                          ? { heroBillboard: remote.uiFlags.heroBillboard }
+                          : {}),
+                      ...(typeof remote.uiFlags.posterRatings === 'boolean'
+                          ? { posterRatings: remote.uiFlags.posterRatings }
+                          : {}),
+                      ...(typeof remote.uiFlags.unifyVariants === 'boolean'
+                          ? { unifyVariants: remote.uiFlags.unifyVariants }
+                          : {}),
+                      ...(typeof remote.uiFlags.widescreenResume === 'boolean'
+                          ? {
+                                widescreenResume:
+                                    remote.uiFlags.widescreenResume,
+                            }
+                          : {}),
+                  },
+              }
             : {}),
     };
 }

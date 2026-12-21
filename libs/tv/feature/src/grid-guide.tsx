@@ -72,7 +72,7 @@ export function GridGuide({ tv, close }: { tv: TvModel; close: () => void }) {
                             restoreFocus('grid-category');
                         }}
                     >
-                        ← Back to guide
+                        ← Voltar ao guia
                     </button>
                     <div class="channels">
                         <VirtualCollection

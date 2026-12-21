@@ -172,6 +172,35 @@ const TV_CONFIG_HTML = `<!DOCTYPE html>
         <label class="check"><input type="checkbox" id="tmdbEnabled" /> Ativar metadados TMDB</label>
       </div>
 
+      <hr style="border:0;border-top:1px solid var(--line);margin:20px 0" />
+      <h2 style="font-size:16px">Personalização Visual (Ligar / Desligar Melhorias)</h2>
+      <p class="sub" style="margin-top:4px">Ative ou desative cada melhoria visual da interface Netflix/Nuvio — sincroniza automaticamente com Web, Samsung TV e LG TV.</p>
+      <div class="grid">
+        <label>Tema de fundo
+          <select id="uiTheme">
+            <option value="oled">OLED Profundo (#0d0d0d)</option>
+            <option value="cinema">Cinema Clássico (#141414)</option>
+          </select>
+        </label>
+        <label>Cor de destaque
+          <select id="uiAccent">
+            <option value="#e50914">Netflix Vermelho (#e50914)</option>
+            <option value="#f59e0b">Ouro Cinema (#f59e0b)</option>
+            <option value="#3b82f6">Azul Ártico (#3b82f6)</option>
+            <option value="#10b981">Esmeralda (#10b981)</option>
+            <option value="#8b5cf6">Violeta (#8b5cf6)</option>
+          </select>
+        </label>
+      </div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="uiFloatingSidebar" checked /> Sidebar flutuante em vidro</label>
+        <label class="check"><input type="checkbox" id="uiTopNav" checked /> Abas superiores (Início / TV / Filmes / Séries)</label>
+        <label class="check"><input type="checkbox" id="uiHeroBillboard" checked /> Hero Billboard em destaque</label>
+        <label class="check"><input type="checkbox" id="uiPosterRatings" checked /> Notas IMDb / RT / MC nos pôsteres</label>
+        <label class="check"><input type="checkbox" id="uiUnifyVariants" checked /> Unificar versões (4K / Dublado / Legendado)</label>
+        <label class="check"><input type="checkbox" id="uiWidescreenResume" checked /> Cards 16:9 no Continue Assistindo</label>
+      </div>
+
       <div class="row">
         <button class="primary" id="saveSettingsBtn">Salvar e Sincronizar com a TV</button>
         <span id="saveStatus" class="status"></span>
@@ -204,9 +233,17 @@ const TV_CONFIG_HTML = `<!DOCTYPE html>
 
     <section class="card">
       <h2>Calendário de Séries (Trakt.tv)</h2>
-      <p class="sub">Configure o pareamento do Trakt.tv por aqui (muito mais fácil que pelo controle remoto da TV).</p>
+      <p class="sub">Crie um app gratuito em <a style="color:#fff" target="_blank" href="https://trakt.tv/oauth/applications/new">trakt.tv/oauth/applications/new</a> (Redirect URI: <code>urn:ietf:wg:oauth:2.0:oob</code>), cole o Client ID e Client Secret abaixo e clique em Conectar.</p>
+      <div class="grid" style="margin-bottom:14px">
+        <label>Trakt Client ID
+          <input id="traktClientId" type="text" placeholder="Cole seu Trakt Client ID" autocomplete="off" />
+        </label>
+        <label>Trakt Client Secret
+          <input id="traktClientSecret" type="password" placeholder="Cole seu Trakt Client Secret" autocomplete="off" />
+        </label>
+      </div>
       <div class="row" style="margin-top:0">
-        <button id="traktBtn">Conectar Trakt.tv (Gerar Código)</button>
+        <button class="primary" id="traktBtn">Salvar e Conectar Trakt.tv (Gerar Código)</button>
         <span id="traktStatus" class="status"></span>
       </div>
       <div id="traktBox" class="hidden" style="margin-top:14px;padding:14px;background:var(--bg);border-radius:8px;border:1px solid var(--line)"></div>
@@ -295,6 +332,17 @@ async function loadSettings() {
   $('tmdbApiKey').value = (s.tmdb && s.tmdb.apiKey) || '';
   $('tmdbLanguage').value = (s.tmdb && s.tmdb.language) || 'pt-BR';
   $('omdbApiKey').value = s.omdbApiKey || '';
+  $('traktClientId').value = s.traktClientId || '';
+  $('traktClientSecret').value = s.traktClientSecret || '';
+  const ui = s.uiFlags || {};
+  $('uiTheme').value = ui.theme || 'oled';
+  $('uiAccent').value = ui.accentColor || '#e50914';
+  $('uiFloatingSidebar').checked = ui.floatingSidebar !== false;
+  $('uiTopNav').checked = ui.topNav !== false;
+  $('uiHeroBillboard').checked = ui.heroBillboard !== false;
+  $('uiPosterRatings').checked = ui.posterRatings !== false;
+  $('uiUnifyVariants').checked = ui.unifyVariants !== false;
+  $('uiWidescreenResume').checked = ui.widescreenResume !== false;
 }
 
 async function saveSettings() {
@@ -312,6 +360,18 @@ async function saveSettings() {
     playerUpNextCard: $('playerUpNextCard').checked,
     autoSelectLastProfile: $('autoSelectLastProfile').checked,
     omdbApiKey: $('omdbApiKey').value.trim(),
+    traktClientId: $('traktClientId').value.trim(),
+    traktClientSecret: $('traktClientSecret').value.trim(),
+    uiFlags: {
+      theme: $('uiTheme').value,
+      accentColor: $('uiAccent').value,
+      floatingSidebar: $('uiFloatingSidebar').checked,
+      topNav: $('uiTopNav').checked,
+      heroBillboard: $('uiHeroBillboard').checked,
+      posterRatings: $('uiPosterRatings').checked,
+      unifyVariants: $('uiUnifyVariants').checked,
+      widescreenResume: $('uiWidescreenResume').checked,
+    },
     tmdb: {
       enabled: $('tmdbEnabled').checked,
       apiKey: $('tmdbApiKey').value.trim(),
@@ -423,14 +483,15 @@ function escapeHtml(s) {
 
 async function startTrakt() {
   $('traktStatus').className = 'status';
-  $('traktStatus').textContent = 'Gerando código…';
+  $('traktStatus').textContent = 'Salvando credenciais e gerando código…';
+  await saveSettings();
   try {
-    const res = await fetch('/api/v1/calendar/trakt/device-code', {
+    const res = await fetch('/api/v1/trakt/device-code', {
       method: 'POST',
       headers: apiHeaders(true),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    if (!res.ok) throw new Error(data.error || data.message || ('HTTP ' + res.status));
     $('traktStatus').className = 'status ok';
     $('traktStatus').textContent = 'Aguardando autorização…';
     $('traktBox').classList.remove('hidden');
@@ -440,10 +501,10 @@ async function startTrakt() {
       escapeHtml(data.user_code) + '</strong>';
     const intervalMs = Math.max(5, data.interval || 5) * 1000;
     const poll = setInterval(async () => {
-      const p = await fetch('/api/v1/calendar/trakt/poll', {
+      const p = await fetch('/api/v1/trakt/poll', {
         method: 'POST',
         headers: apiHeaders(true),
-        body: JSON.stringify({ device_code: data.device_code }),
+        body: JSON.stringify({ deviceCode: data.device_code, device_code: data.device_code }),
       });
       const st = await p.json().catch(() => ({}));
       if (st.status === 'connected') {

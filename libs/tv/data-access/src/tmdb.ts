@@ -58,10 +58,75 @@ export function checkTmdbKey(key: string, signal: AbortSignal) {
     );
 }
 
+const NEGATIVE_TTL_MS = 24 * 60 * 60 * 1000;
+const TRENDING_TTL_MS = 6 * 60 * 60 * 1000;
+
 /** One settings snapshot owns its cache: replacing/disabling the key retires it. */
 export class TvMetadata {
     private readonly cache = new TmdbMemoryCache();
+    private readonly negativeCache = new Map<string, number>();
+    private readonly trendingCache = new Map<
+        'movie' | 'series',
+        { expires: number; ranks: Map<string, number> }
+    >();
     constructor(private readonly settings: UserData['tmdb']) {}
+    async getTrendingRanks(
+        kind: 'movie' | 'series',
+        signal: AbortSignal
+    ): Promise<Map<string, number>> {
+        if (!this.enabled() || signal.aborted) return new Map();
+        const cached = this.trendingCache.get(kind);
+        if (cached && cached.expires > Date.now()) return cached.ranks;
+        const tmdbKind = kind === 'movie' ? 'movie' : 'tv';
+        const url = `https://api.themoviedb.org/3/trending/${tmdbKind}/week?api_key=${encodeURIComponent(
+            this.settings.apiKey.trim()
+        )}&language=${encodeURIComponent(toTmdbLanguage(this.settings.language))}`;
+        try {
+            const ranks = await withDeadline(signal, async (abort) => {
+                const res = await fetch(url, { signal: abort });
+                if (!res.ok) return new Map<string, number>();
+                const body = (await res.json()) as {
+                    results?: {
+                        id?: number;
+                        title?: string;
+                        name?: string;
+                        original_title?: string;
+                        original_name?: string;
+                    }[];
+                };
+                const map = new Map<string, number>();
+                (body.results ?? []).forEach((entry, idx) => {
+                    const rank = idx + 1;
+                    if (entry.id) map.set(`id:${entry.id}`, rank);
+                    for (const t of [
+                        entry.title,
+                        entry.name,
+                        entry.original_title,
+                        entry.original_name,
+                    ]) {
+                        if (!t) continue;
+                        const norm = t
+                            .toLowerCase()
+                            .normalize('NFD')
+                            .replace(/[\u0300-\u036f]/g, '')
+                            .replace(/[^a-z0-9]+/g, ' ')
+                            .trim();
+                        if (norm && !map.has(norm)) map.set(norm, rank);
+                    }
+                });
+                return map;
+            });
+            if (ranks.size > 0) {
+                this.trendingCache.set(kind, {
+                    expires: Date.now() + TRENDING_TTL_MS,
+                    ranks,
+                });
+            }
+            return ranks;
+        } catch {
+            return new Map();
+        }
+    }
     private enabled() {
         return this.settings.enabled && !!this.settings.apiKey.trim();
     }
@@ -127,15 +192,24 @@ export class TvMetadata {
                         ? (info.tmdb_id as string | number | undefined)
                         : undefined,
             };
+            const negKey = `${item.kind}:${query.title.toLowerCase()}:${query.year ?? ''}`;
+            const negUntil = this.negativeCache.get(negKey);
+            if (negUntil && negUntil > Date.now()) {
+                return { item, failed: false };
+            }
             const details =
                 item.kind === 'movie'
                     ? await client.enrichMovie(query)
                     : await client.enrichTv(query);
-            if (signal.aborted || abort.aborted || !details)
+            if (signal.aborted || abort.aborted || !details) {
+                if (!signal.aborted && !abort.aborted && !failed && !details) {
+                    this.negativeCache.set(negKey, Date.now() + NEGATIVE_TTL_MS);
+                }
                 return {
                     item,
                     failed: !signal.aborted && (failed || abort.aborted),
                 };
+            }
             return {
                 item: {
                     ...item,

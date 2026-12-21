@@ -183,6 +183,28 @@ import type { TvLanguage } from './i18n';
 export type TvPlayerEngine = 'auto' | 'avplay' | 'html5';
 export type TvBufferSeconds = 2 | 5 | 10;
 
+export interface TvUiFlags {
+    theme: 'oled' | 'cinema';
+    accentColor: string;
+    floatingSidebar: boolean;
+    topNav: boolean;
+    heroBillboard: boolean;
+    posterRatings: boolean;
+    unifyVariants: boolean;
+    widescreenResume: boolean;
+}
+
+export const defaultUiFlags = (): TvUiFlags => ({
+    theme: 'oled',
+    accentColor: '#e50914',
+    floatingSidebar: true,
+    topNav: true,
+    heroBillboard: true,
+    posterRatings: true,
+    unifyVariants: true,
+    widescreenResume: true,
+});
+
 export interface UserData {
     library?: LibrarySettings;
     sources: Source[];
@@ -228,6 +250,8 @@ export interface UserData {
     autoSelectLastProfile: boolean;
     /** Optional OMDb API key for IMDb / Rotten Tomatoes / Metacritic ratings. */
     omdbApiKey: string;
+    /** Server-synced visual feature toggles. */
+    uiFlags?: TvUiFlags;
     /** Per-profile isolated viewing data (favorites, history, resume positions). */
     profileStates: Record<
         string,
@@ -438,3 +462,4 @@ export * from './recent-channels';
 export * from './confirmed-live-channels';
 export * from './platform';
 export * from './backend-unavailable';
+export * from './ratings-cache';

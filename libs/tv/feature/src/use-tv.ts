@@ -86,37 +86,58 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
     }
     useEffect(() => {
         if (!storageReady) return;
+        const apiBase =
+            typeof window !== 'undefined' ? `${window.location.origin}/api` : '';
         if (
-            !data.library?.url &&
+            (!data.library?.url || data.library.url === window.location.origin) &&
             typeof window !== 'undefined' &&
-            /^https?:$/.test(window.location.protocol) &&
-            window.location.pathname.startsWith('/tv')
+            /^https?:$/.test(window.location.protocol)
         ) {
             const savedToken =
                 window.localStorage.getItem('iptvnator_tv_admin_token') || '';
-            const origin = window.location.origin;
-            if (savedToken) {
-                void fetch(`${origin}/api/v1/instance`, {
-                    headers: { Authorization: `Bearer ${savedToken}` },
+            const headers: Record<string, string> = savedToken
+                ? { Authorization: `Bearer ${savedToken}` }
+                : {};
+            void fetch(`${apiBase}/v1/instance`, { headers })
+                .then(async (r) => {
+                    if (!r.ok) return null;
+                    const info = (await r.json()) as {
+                        instanceId?: string;
+                        auth?: string;
+                    };
+                    if (!info?.instanceId) return null;
+                    // Verify access works (either via savedToken, open server, or local dev proxy).
+                    const check = await fetch(`${apiBase}/v1/profiles`, {
+                        headers: {
+                            ...headers,
+                            'X-IPTVnator-Instance-Id': info.instanceId,
+                        },
+                    });
+                    if (!check.ok) return null;
+                    return info;
                 })
-                    .then((r) => (r.ok ? r.json() : null))
-                    .then((info: { instanceId?: string } | null) => {
-                        if (!info?.instanceId) return;
-                        void update((d) => ({
-                            ...d,
-                            backend: origin,
-                            backendToken: savedToken,
-                            library: {
-                                url: origin,
-                                token: savedToken,
-                                instanceId: info.instanceId!,
-                                lastSync: 0,
-                                originals: {},
-                            },
-                        }));
-                    })
-                    .catch(() => undefined);
-            }
+                .then((info) => {
+                    if (!info?.instanceId) return;
+                    void update((d) => ({
+                        ...d,
+                        backend: apiBase,
+                        backendToken: savedToken,
+                        library: {
+                            url: apiBase,
+                            token: savedToken,
+                            instanceId: info.instanceId!,
+                            lastSync: 0,
+                            originals: {},
+                        },
+                    })).then(() => {
+                        void library.connect(apiBase, savedToken);
+                        setRoute({ ...firstRoute(), view: 'profiles' });
+                        restoreFocus('nav:profiles');
+                    });
+                })
+                .catch(() => undefined);
+        } else if (data.library?.url && !data.sources.length) {
+            void library.refresh();
         }
         if (!data.sources.length) {
             setRoute({ ...firstRoute(), view: 'sources' });

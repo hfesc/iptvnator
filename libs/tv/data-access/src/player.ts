@@ -1,3 +1,4 @@
+import Hls from 'hls.js';
 import {
     Media,
     Playback,
@@ -9,8 +10,33 @@ import {
     hasSamsungAvPlay,
     SamsungAvPlaySession,
     type AvPlayRect,
+    type AvPlayTrack,
 } from './avplay';
 import { tvLog } from './tv-log';
+
+export interface PlayerStreamInfo {
+    engine: 'Samsung AVPlay' | 'HLS.js' | 'HTML5';
+    format: string;
+    resolution: string;
+    bufferAhead: number;
+    bitrateKbps: number | null;
+    codecs: string;
+    droppedFrames: number | null;
+    recoveries: number;
+}
+
+function resolutionLabel(w: number, h: number): string {
+    if (!w || !h) return '—';
+    const tag =
+        h >= 2160
+            ? '4K UHD'
+            : h >= 1080
+              ? 'Full HD'
+              : h >= 720
+                ? 'HD'
+                : 'SD';
+    return `${w}×${h} (${tag})`;
+}
 
 /** The stream's file type from its path, never the address itself. */
 function mediaType(url: string) {
@@ -65,45 +91,219 @@ export class NativePlayer {
     get bufferingPercent() {
         return this.avplay.isActive ? this.avplay.bufferingPercent : null;
     }
-    get audioTracks() {
-        return this.avplay.isActive ? this.avplay.audioTracks : [];
+    get recovering() {
+        return this.stallRecovering;
     }
-    get subtitleTracks() {
-        return this.avplay.isActive ? this.avplay.subtitleTracks : [];
+    get streamInfo(): PlayerStreamInfo {
+        const format = this.lastPlayback?.url
+            ? mediaType(this.lastPlayback.url).toUpperCase()
+            : '—';
+        if (this.avplay.isActive) {
+            return {
+                engine: 'Samsung AVPlay',
+                format,
+                resolution: 'Hardware AVPlay',
+                bufferAhead: this.bufferSeconds,
+                bitrateKbps: null,
+                codecs: 'Native TV Decoder',
+                droppedFrames: null,
+                recoveries: this.recoveryCount,
+            };
+        }
+        let bufferAhead = 0;
+        try {
+            const b = this.video.buffered;
+            const t = this.video.currentTime;
+            for (let i = 0; i < b.length; i++) {
+                if (b.start(i) <= t + 0.5 && b.end(i) >= t) {
+                    bufferAhead = Math.max(0, b.end(i) - t);
+                    break;
+                }
+            }
+        } catch {
+            bufferAhead = 0;
+        }
+        let bitrateKbps: number | null = null;
+        let codecs = '';
+        if (this.hls) {
+            const level = this.hls.levels?.[this.hls.currentLevel];
+            if (level) {
+                if (level.bitrate) bitrateKbps = Math.round(level.bitrate / 1000);
+                codecs = [level.videoCodec, level.audioCodec]
+                    .filter(Boolean)
+                    .join(' / ');
+            }
+        }
+        const quality =
+            typeof this.video.getVideoPlaybackQuality === 'function'
+                ? this.video.getVideoPlaybackQuality()
+                : undefined;
+        return {
+            engine: this.hls ? 'HLS.js' : 'HTML5',
+            format,
+            resolution: resolutionLabel(
+                this.video.videoWidth,
+                this.video.videoHeight
+            ),
+            bufferAhead: Math.round(bufferAhead * 10) / 10,
+            bitrateKbps,
+            codecs: codecs || 'Auto',
+            droppedFrames: quality ? quality.droppedVideoFrames : null,
+            recoveries: this.recoveryCount,
+        };
     }
-    get activeAudioTrack() {
-        return this.avplay.isActive ? this.avplay.activeAudioTrack : null;
+    get audioTracks(): AvPlayTrack[] {
+        if (this.avplay.isActive) return this.avplay.audioTracks;
+        if (this.hls && this.hls.audioTracks?.length) {
+            return this.hls.audioTracks.map((t, i) => ({
+                type: 'AUDIO',
+                index: i,
+                language: t.lang || `Track ${i + 1}`,
+                label: t.name || t.lang || `Áudio ${i + 1}`,
+            }));
+        }
+        const nativeAudio = (
+            this.video as HTMLVideoElement & {
+                audioTracks?: ArrayLike<{
+                    label?: string;
+                    language?: string;
+                    enabled?: boolean;
+                }>;
+            }
+        ).audioTracks;
+        if (nativeAudio && nativeAudio.length > 0) {
+            return Array.from(nativeAudio).map((t, i) => ({
+                type: 'AUDIO',
+                index: i,
+                language: t.language || `Track ${i + 1}`,
+                label: t.label || t.language || `Áudio ${i + 1}`,
+            }));
+        }
+        return [];
     }
-    get activeSubtitleTrack() {
-        return this.avplay.isActive ? this.avplay.activeSubtitleTrack : null;
+    get subtitleTracks(): AvPlayTrack[] {
+        if (this.avplay.isActive) return this.avplay.subtitleTracks;
+        if (this.hls && this.hls.subtitleTracks?.length) {
+            return this.hls.subtitleTracks.map((t, i) => ({
+                type: 'TEXT',
+                index: i,
+                language: t.lang || `Sub ${i + 1}`,
+                label: t.name || t.lang || `Legenda ${i + 1}`,
+            }));
+        }
+        const textTracks = this.video.textTracks;
+        if (textTracks && textTracks.length > 0) {
+            return Array.from(textTracks)
+                .filter((t) => t.kind === 'subtitles' || t.kind === 'captions')
+                .map((t, i) => ({
+                    type: 'TEXT',
+                    index: i,
+                    language: t.language || `Sub ${i + 1}`,
+                    label: t.label || t.language || `Legenda ${i + 1}`,
+                }));
+        }
+        return [];
     }
-    cycleAudioTrack() {
+    get activeAudioTrack(): number | null {
+        if (this.avplay.isActive) return this.avplay.activeAudioTrack;
+        if (this.hls && this.hls.audioTracks?.length) {
+            return this.hls.audioTrack >= 0 ? this.hls.audioTrack : 0;
+        }
+        const nativeAudio = (
+            this.video as HTMLVideoElement & {
+                audioTracks?: ArrayLike<{ enabled?: boolean }>;
+            }
+        ).audioTracks;
+        if (nativeAudio && nativeAudio.length > 0) {
+            const idx = Array.from(nativeAudio).findIndex((t) => t.enabled);
+            return idx >= 0 ? idx : 0;
+        }
+        return null;
+    }
+    get activeSubtitleTrack(): number | null {
+        if (this.avplay.isActive) return this.avplay.activeSubtitleTrack;
+        if (this.hls && this.hls.subtitleTracks?.length) {
+            return this.hls.subtitleTrack >= 0 ? this.hls.subtitleTrack : null;
+        }
+        const textTracks = this.video.textTracks;
+        if (textTracks && textTracks.length > 0) {
+            const subs = Array.from(textTracks).filter(
+                (t) => t.kind === 'subtitles' || t.kind === 'captions'
+            );
+            const idx = subs.findIndex((t) => t.mode === 'showing');
+            return idx >= 0 ? idx : null;
+        }
+        return null;
+    }
+    cycleAudioTrack(): string | null {
         const tracks = this.audioTracks;
-        if (tracks.length < 2) return;
+        if (tracks.length < 2) return null;
         const idx = tracks.findIndex((t) => t.index === this.activeAudioTrack);
         const next = tracks[(idx + 1) % tracks.length];
-        this.avplay.selectAudioTrack(next.index);
-    }
-    cycleSubtitleTrack() {
-        const tracks = this.subtitleTracks;
-        if (!tracks.length) return;
-        if (this.activeSubtitleTrack === null) {
-            this.avplay.selectSubtitleTrack(tracks[0].index);
-            return;
-        }
-        const idx = tracks.findIndex(
-            (t) => t.index === this.activeSubtitleTrack
-        );
-        if (idx < 0 || idx === tracks.length - 1) {
-            this.avplay.selectSubtitleTrack(null);
+        if (this.avplay.isActive) {
+            this.avplay.selectAudioTrack(next.index);
+        } else if (this.hls) {
+            this.hls.audioTrack = next.index;
+            this.changed();
         } else {
-            this.avplay.selectSubtitleTrack(tracks[idx + 1].index);
+            const nativeAudio = (
+                this.video as HTMLVideoElement & {
+                    audioTracks?: ArrayLike<{ enabled: boolean }>;
+                }
+            ).audioTracks;
+            if (nativeAudio) {
+                for (let i = 0; i < nativeAudio.length; i++) {
+                    nativeAudio[i].enabled = i === next.index;
+                }
+                this.changed();
+            }
         }
+        return next.label;
+    }
+    cycleSubtitleTrack(): string | null {
+        const tracks = this.subtitleTracks;
+        if (!tracks.length) return null;
+        const current = this.activeSubtitleTrack;
+        const nextIndex =
+            current === null
+                ? tracks[0].index
+                : (() => {
+                      const idx = tracks.findIndex((t) => t.index === current);
+                      return idx < 0 || idx === tracks.length - 1
+                          ? null
+                          : tracks[idx + 1].index;
+                  })();
+        if (this.avplay.isActive) {
+            this.avplay.selectSubtitleTrack(nextIndex);
+        } else if (this.hls) {
+            this.hls.subtitleTrack = nextIndex === null ? -1 : nextIndex;
+            this.hls.subtitleDisplay = nextIndex !== null;
+            this.changed();
+        } else {
+            const subs = Array.from(this.video.textTracks).filter(
+                (t) => t.kind === 'subtitles' || t.kind === 'captions'
+            );
+            subs.forEach((t, i) => {
+                t.mode = nextIndex === i ? 'showing' : 'disabled';
+            });
+            this.changed();
+        }
+        return nextIndex === null
+            ? null
+            : (tracks.find((t) => t.index === nextIndex)?.label ?? null);
     }
     private engine: TvPlayerEngine = 'auto';
     private bufferSeconds: TvBufferSeconds = 5;
     private displayRect?: AvPlayRect;
     private avplay: SamsungAvPlaySession;
+    private hls?: Hls;
+    private hlsRetryCount = 0;
+    private hlsRetryTimer?: ReturnType<typeof setTimeout>;
+    private stallTimer?: ReturnType<typeof setInterval>;
+    private lastProgressTime = -1;
+    private lastProgressAt = 0;
+    private stallRecovering = false;
+    private recoveryCount = 0;
     configure(options: {
         engine?: TvPlayerEngine;
         bufferSeconds?: TvBufferSeconds;
@@ -238,6 +438,11 @@ export class NativePlayer {
                 );
             },
             timeupdate: () => {
+                this.lastProgressTime = this.video.currentTime;
+                this.lastProgressAt = Date.now();
+                if (this.stallRecovering) {
+                    this.stallRecovering = false;
+                }
                 this.tryRestore(true);
                 this.changed();
             },
@@ -248,6 +453,55 @@ export class NativePlayer {
         document.addEventListener('visibilitychange', this.visibility);
         window.addEventListener('pagehide', this.visibility);
         this.timer = setInterval(() => this.persist(), 10000);
+        // Anti-freeze stall watchdog (IPVIO-Stream pattern): recovers silently if stream stalls >6s.
+        this.stallTimer = setInterval(() => this.checkStall(), 2000);
+    }
+    private checkStall() {
+        if (
+            !this.item ||
+            !this.confirmed ||
+            this.avplay.isActive ||
+            this.video.paused ||
+            this.video.ended ||
+            this.video.seeking
+        )
+            return;
+        const now = Date.now();
+        if (this.lastProgressAt <= 0) {
+            this.lastProgressAt = now;
+            this.lastProgressTime = this.video.currentTime;
+            return;
+        }
+        const stalledMs = now - this.lastProgressAt;
+        if (
+            stalledMs >= 6500 &&
+            Math.abs(this.video.currentTime - this.lastProgressTime) < 0.05
+        ) {
+            this.lastProgressAt = now;
+            this.stallRecovering = true;
+            this.recoveryCount++;
+            tvLog().warn(
+                'player',
+                `Stream stall detected (${Math.round(stalledMs / 1000)}s); attempting recovery #${this.recoveryCount}`
+            );
+            if (this.hls) {
+                try {
+                    this.hls.startLoad();
+                } catch {
+                    this.hls.recoverMediaError();
+                }
+            } else if (
+                this.item.kind !== 'live' &&
+                Number.isFinite(this.video.currentTime)
+            ) {
+                try {
+                    this.video.currentTime = this.video.currentTime + 0.15;
+                } catch {
+                    // Ignore non-seekable nudge.
+                }
+            }
+            this.changed();
+        }
     }
     private visibility = () => {
         this.persist();
@@ -315,13 +569,78 @@ export class NativePlayer {
             this.video.src = url;
             return;
         }
-        // webOS 5 needs explicit HLS transport selection. Keep the standard
-        // <source> path on Tizen too; native Samsung playback needs device acceptance.
+        // Prefer hls.js with TV-safe capped buffer & auto-recovery when MSE is available
+        // (NuvioTVSmart pattern); fall back to native <source> on Safari/webOS.
+        if (
+            typeof Hls?.isSupported === 'function' &&
+            Hls.isSupported() &&
+            !this.video.canPlayType('application/vnd.apple.mpegurl')
+        ) {
+            const gen = this.generation;
+            const instance = new Hls({
+                enableWorker: true,
+                lowLatencyMode: false,
+                maxBufferLength: Math.max(20, this.bufferSeconds * 4),
+                maxMaxBufferLength: 50,
+                backBufferLength: 1.5,
+                liveSyncDurationCount: 3,
+                fragLoadingMaxRetry: 4,
+                manifestLoadingMaxRetry: 4,
+                levelLoadingMaxRetry: 4,
+            });
+            this.hls = instance;
+            this.hlsRetryCount = 0;
+            instance.attachMedia(this.video);
+            instance.on(Hls.Events.MEDIA_ATTACHED, () => {
+                if (this.generation !== gen) return;
+                instance.loadSource(url);
+            });
+            instance.on(Hls.Events.MANIFEST_PARSED, () => {
+                if (this.generation !== gen) return;
+                void this.video.play().catch(() => undefined);
+                this.changed();
+            });
+            instance.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => this.changed());
+            instance.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () =>
+                this.changed()
+            );
+            instance.on(Hls.Events.LEVEL_SWITCHED, () => this.changed());
+            instance.on(Hls.Events.ERROR, (_evt, data) => {
+                if (this.generation !== gen || !data.fatal) return;
+                if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+                    this.recoveryCount++;
+                    this.stallRecovering = true;
+                    instance.recoverMediaError();
+                    this.changed();
+                    return;
+                }
+                if (
+                    data.type === Hls.ErrorTypes.NETWORK_ERROR &&
+                    this.hlsRetryCount < 3
+                ) {
+                    const delays = [3000, 5000, 8000];
+                    const delay = delays[this.hlsRetryCount] ?? 8000;
+                    this.hlsRetryCount++;
+                    this.recoveryCount++;
+                    this.stallRecovering = true;
+                    this.changed();
+                    clearTimeout(this.hlsRetryTimer);
+                    this.hlsRetryTimer = setTimeout(() => {
+                        if (this.generation === gen && this.hls === instance) {
+                            instance.startLoad();
+                        }
+                    }, delay);
+                    return;
+                }
+                this.handlers.error();
+            });
+            return;
+        }
+        // webOS / Safari native HLS transport selection.
         const source = this.video.ownerDocument.createElement('source');
         source.src = url;
         source.type = 'application/vnd.apple.mpegurl';
         source.addEventListener('error', () => {
-            // A rejected <source> need not emit an error on <video>.
             if (source.parentNode === this.video) this.handlers.error();
         });
         this.video.appendChild(source);
@@ -348,12 +667,25 @@ export class NativePlayer {
             )
         );
     }
-    setDisplayMode(mode: 'fit' | 'fill' | 'stretch') {
+    setDisplayMode(mode: 'fit' | 'fill' | 'cinema' | 'stretch') {
         if (this.avplay.isActive) {
-            this.avplay.setDisplayMode(mode);
+            this.avplay.setDisplayMode(
+                mode === 'cinema' ? 'fill' : mode
+            );
         }
-        this.video.style.objectFit =
-            mode === 'fill' ? 'cover' : mode === 'stretch' ? 'fill' : 'contain';
+        if (mode === 'fill') {
+            this.video.style.objectFit = 'cover';
+            this.video.style.transform = 'scale(1.15)';
+        } else if (mode === 'cinema') {
+            this.video.style.objectFit = 'cover';
+            this.video.style.transform = 'scale(1.33)';
+        } else if (mode === 'stretch') {
+            this.video.style.objectFit = 'fill';
+            this.video.style.transform = 'none';
+        } else {
+            this.video.style.objectFit = 'contain';
+            this.video.style.transform = 'none';
+        }
     }
     setPlaybackRate(rate: number) {
         if (this.avplay.isActive) {
@@ -370,10 +702,26 @@ export class NativePlayer {
         this.cancelRestore();
         this.item = undefined;
         this.confirmed = false;
+        this.stallRecovering = false;
+        this.lastProgressAt = 0;
+        this.lastProgressTime = -1;
+        this.recoveryCount = 0;
+        clearTimeout(this.hlsRetryTimer);
+        this.hlsRetryTimer = undefined;
+        if (this.hls) {
+            try {
+                this.hls.destroy();
+            } catch {
+                // Ignore teardown errors.
+            }
+            this.hls = undefined;
+        }
         this.generation++;
         if (this.avplay.isActive) {
             this.avplay.stop();
         }
+        this.video.style.transform = 'none';
+        this.video.style.objectFit = 'contain';
         this.video.pause();
         this.video.removeAttribute('src');
         this.video
@@ -516,6 +864,7 @@ export class NativePlayer {
     dispose() {
         this.stop();
         clearInterval(this.timer);
+        clearInterval(this.stallTimer);
         Object.keys(this.handlers).forEach((name) =>
             this.video.removeEventListener(name, this.handlers[name])
         );

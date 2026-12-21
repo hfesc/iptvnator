@@ -24,9 +24,13 @@ interface TvWindow {
         };
     };
     webOS?: { platformBack?: () => void };
+    webOSSystem?: {
+        setWindowProperty?: (name: string, value: string | boolean) => void;
+    };
     PalmSystem?: { platformBack?: () => void };
 }
 const tvWindow = () => window as unknown as TvWindow;
+const registeredDevices = new WeakSet<object>();
 
 export function currentTvPlatform() {
     return detectTvPlatform(navigator.userAgent, !!tvWindow().tizen);
@@ -41,8 +45,20 @@ export function tvApplicationId(fallback: string) {
 
 /** Unsupported keys must not prevent basic arrows/OK/Back or later media keys. */
 export function registerTvKeys() {
+    if (typeof document !== 'undefined') {
+        const platform = currentTvPlatform();
+        document.documentElement.classList.toggle(
+            'tizen-tv',
+            platform === 'tizen'
+        );
+        document.documentElement.classList.toggle(
+            'webos-tv',
+            platform === 'webos'
+        );
+    }
     const device = tvWindow().tizen?.tvinputdevice;
-    if (!device) return;
+    if (!device || registeredDevices.has(device)) return;
+    registeredDevices.add(device);
     for (const key of tvMediaKeys) {
         try {
             device.registerKey(key.name);
@@ -61,37 +77,72 @@ export function platformBack() {
     else platform.PalmSystem?.platformBack?.();
 }
 
-/** The platform SDK is loaded only by the staged Samsung package. */
+/** The platform SDK is loaded only by the staged Samsung/LG packages. */
 export function installTvScreensaver(video: HTMLVideoElement) {
     const common = tvWindow().webapis?.appcommon;
-    if (!common?.setScreenSaver) return () => undefined;
-    const document = video.ownerDocument;
-    const warn = () => console.warn('TV screensaver update failed.');
-    const set = (enabled: boolean) => {
-        try {
-            common.setScreenSaver(
-                enabled
-                    ? common.AppCommonScreenSaverState.SCREEN_SAVER_ON
-                    : common.AppCommonScreenSaverState.SCREEN_SAVER_OFF,
-                () => undefined,
-                warn
-            );
-        } catch {
-            warn();
-        }
-    };
-    const sync = () =>
-        set(document.hidden || video.paused || video.ended || !!video.error);
-    const release = () => set(true);
-    const events = ['playing', 'pause', 'ended', 'error', 'emptied'];
-    for (const name of events) video.addEventListener(name, sync);
-    document.addEventListener('visibilitychange', sync);
-    window.addEventListener('pagehide', release);
-    sync();
+    const webOSSystem = tvWindow().webOSSystem;
+    const cleanups: (() => void)[] = [];
+
+    if (webOSSystem?.setWindowProperty) {
+        const keepAwake = () => {
+            try {
+                const active = !video.paused && !video.ended && !video.error;
+                webOSSystem.setWindowProperty?.('blockScreenSaver', active);
+            } catch {
+                // Ignore unsupported webOS window property.
+            }
+        };
+        const interval = setInterval(keepAwake, 15000);
+        video.addEventListener('playing', keepAwake);
+        video.addEventListener('pause', keepAwake);
+        video.addEventListener('ended', keepAwake);
+        keepAwake();
+        cleanups.push(() => {
+            clearInterval(interval);
+            video.removeEventListener('playing', keepAwake);
+            video.removeEventListener('pause', keepAwake);
+            video.removeEventListener('ended', keepAwake);
+            try {
+                webOSSystem.setWindowProperty?.('blockScreenSaver', false);
+            } catch {
+                // Ignore teardown error.
+            }
+        });
+    }
+
+    if (common?.setScreenSaver) {
+        const document = video.ownerDocument;
+        const warn = () => console.warn('TV screensaver update failed.');
+        const set = (enabled: boolean) => {
+            try {
+                common.setScreenSaver(
+                    enabled
+                        ? common.AppCommonScreenSaverState.SCREEN_SAVER_ON
+                        : common.AppCommonScreenSaverState.SCREEN_SAVER_OFF,
+                    () => undefined,
+                    warn
+                );
+            } catch {
+                warn();
+            }
+        };
+        const sync = () =>
+            set(document.hidden || video.paused || video.ended || !!video.error);
+        const release = () => set(true);
+        const events = ['playing', 'pause', 'ended', 'error', 'emptied'];
+        for (const name of events) video.addEventListener(name, sync);
+        document.addEventListener('visibilitychange', sync);
+        window.addEventListener('pagehide', release);
+        sync();
+        cleanups.push(() => {
+            for (const name of events) video.removeEventListener(name, sync);
+            document.removeEventListener('visibilitychange', sync);
+            window.removeEventListener('pagehide', release);
+            release();
+        });
+    }
+
     return () => {
-        for (const name of events) video.removeEventListener(name, sync);
-        document.removeEventListener('visibilitychange', sync);
-        window.removeEventListener('pagehide', release);
-        release();
+        for (const fn of cleanups) fn();
     };
 }

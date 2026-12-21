@@ -5,19 +5,19 @@
  *          #FFFFFF high-contrast 10-foot focus ring.
  */
 :root {
-    /* Colour */
-    --tv-bg: #141414;
-    --tv-surface: #1f1f1f;
-    --tv-control: #2b2b2b;
-    --tv-control-hover: #3a3a3a;
+    /* Colour — Nuvio/Cinema deep OLED surfaces */
+    --tv-bg: #0d0d0d;
+    --tv-surface: #1a1a1a;
+    --tv-control: #222222;
+    --tv-control-hover: #303030;
     --tv-text: #ffffff;
     --tv-muted: #b3b3b3;
     --tv-accent: #e50914;
     --tv-on-accent: #ffffff;
     --tv-focus-fill: #ffffff;
-    --tv-focus-text: #141414;
+    --tv-focus-text: #0d0d0d;
     --tv-live: #e50914;
-    --tv-line: #2f2f2f;
+    --tv-line: #333333;
     --tv-scroll-thumb: #4a4a4a;
     --app-focus-ring-color: #ffffff;
 
@@ -57,7 +57,7 @@
     --tv-focus-width: 4px;
     --tv-focus-offset: 4px;
     --tv-focus-reach: 10px;
-    --tv-focus-scale: 1.08;
+    --tv-focus-scale: 1.06;
     --tv-selected-bar: 5px;
 }
 

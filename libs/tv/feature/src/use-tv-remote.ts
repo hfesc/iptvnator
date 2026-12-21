@@ -39,6 +39,11 @@ export function useTvRemote(state: {
                     }
                     if (action === 'rewind') p?.seek(-10);
                     if (action === 'forward') p?.seek(10);
+                    if (action === 'info') {
+                        window.dispatchEvent(
+                            new CustomEvent('tv-player-info-toggle')
+                        );
+                    }
                 }
         );
         return () => {

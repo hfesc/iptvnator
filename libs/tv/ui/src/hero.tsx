@@ -1,4 +1,6 @@
 import {
+    extractMediaRating,
+    getMediaVariantBadge,
     mediaTitle,
     progressLabel,
     tvText,
@@ -32,6 +34,9 @@ export function Hero({
     detailsBusy?: boolean;
     language?: TvLanguage;
 }) {
+    const rating = item ? extractMediaRating(item) : undefined;
+    const variantBadge = item ? getMediaVariantBadge(item) : '';
+    const year = item?.metadata?.year || item?.year;
     return (
         <section
             class={`hero ${compact ? 'compact' : ''} ${progress ? 'resume' : ''}`}
@@ -44,8 +49,27 @@ export function Hero({
                         : tvText(language, 'hero.cinemaEyebrow')}
                 </span>
                 <h1>{item ? mediaTitle(item) : tvText(language, 'hero.welcome')}</h1>
-                {sourceName ? (
-                    <span class="home-source-name">{sourceName}</span>
+                {item && (rating || year || variantBadge || sourceName) ? (
+                    <div class="hero-meta-pills">
+                        {rating ? (
+                            <span class="hero-pill hero-pill-rating">
+                                ★ {rating.toFixed(1)}
+                            </span>
+                        ) : null}
+                        {year ? (
+                            <span class="hero-pill">{year}</span>
+                        ) : null}
+                        {variantBadge ? (
+                            <span class="hero-pill hero-pill-accent">
+                                {variantBadge}
+                            </span>
+                        ) : null}
+                        {sourceName ? (
+                            <span class="hero-pill hero-pill-muted">
+                                {sourceName}
+                            </span>
+                        ) : null}
+                    </div>
                 ) : null}
                 {progress ? (
                     <div class="hero-position">
@@ -99,7 +123,7 @@ export function Hero({
                             </button>
                         ) : null}
                         <button
-                            class={progress ? '' : 'primary'}
+                            class={progress ? 'hero-btn-glass' : 'primary'}
                             data-focus="hero"
                             disabled={detailsBusy}
                             onClick={() => open(item)}
@@ -108,7 +132,7 @@ export function Hero({
                                 ? tvText(language, 'hero.findingSeries')
                                 : progress
                                   ? tvText(language, 'hero.details')
-                                  : tvText(language, 'hero.explore')}
+                                  : `▶ ${tvText(language, 'hero.explore')}`}
                         </button>
                     </div>
                 ) : null}
@@ -138,12 +162,6 @@ export function Hero({
                     </div>
                 ) : null}
             </div>
-            {!progress ? (
-                <span class="hero-number">
-                    IPTV<span>NATOR</span>
-                    <small>TV EDITION</small>
-                </span>
-            ) : null}
         </section>
     );
 }

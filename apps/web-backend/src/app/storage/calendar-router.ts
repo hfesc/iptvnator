@@ -21,6 +21,8 @@ interface TraktAuthState {
 
 interface StoredTvSettings {
     tmdb?: { enabled?: boolean; apiKey?: string; language?: string };
+    traktClientId?: string;
+    traktClientSecret?: string;
 }
 
 interface CatalogCacheEntry {
@@ -137,6 +139,20 @@ export function createCalendarRouter(storage: ServerStorage): Router {
         return result;
     }
 
+    function readTraktCredentials(): { clientId: string; clientSecret: string } {
+        const settings = readTvSettings();
+        return {
+            clientId:
+                settings.traktClientId?.trim() ||
+                process.env['TRAKT_CLIENT_ID']?.trim() ||
+                '',
+            clientSecret:
+                settings.traktClientSecret?.trim() ||
+                process.env['TRAKT_CLIENT_SECRET']?.trim() ||
+                '',
+        };
+    }
+
     router.post('/calendar', json, async (req, res) => {
         const settings = readTvSettings();
         const tmdbKey =
@@ -145,7 +161,7 @@ export function createCalendarRouter(storage: ServerStorage): Router {
             '';
         const language = settings.tmdb?.language || 'pt-BR';
         const traktAuth = readTraktAuth();
-        const traktClientId = process.env['TRAKT_CLIENT_ID']?.trim() || '';
+        const { clientId: traktClientId } = readTraktCredentials();
 
         const tracked = Array.isArray(req.body?.tracked)
             ? (req.body.tracked as {
@@ -366,11 +382,12 @@ export function createCalendarRouter(storage: ServerStorage): Router {
     });
 
     router.post('/trakt/device-code', json, async (_req, res) => {
-        const clientId = process.env['TRAKT_CLIENT_ID']?.trim();
+        const { clientId } = readTraktCredentials();
         if (!clientId) {
             res.status(400).json({
+                error: 'Informe o Trakt Client ID e Client Secret no painel de configuração (ou via env TRAKT_CLIENT_ID).',
                 message:
-                    'Set TRAKT_CLIENT_ID and TRAKT_CLIENT_SECRET in the server environment to enable Trakt.tv.',
+                    'Informe o Trakt Client ID e Client Secret no painel de configuração.',
             });
             return;
         }
@@ -385,9 +402,10 @@ export function createCalendarRouter(storage: ServerStorage): Router {
     });
 
     router.post('/trakt/poll', json, async (req, res) => {
-        const clientId = process.env['TRAKT_CLIENT_ID']?.trim();
-        const clientSecret = process.env['TRAKT_CLIENT_SECRET']?.trim();
-        const deviceCode = String(req.body?.deviceCode ?? '');
+        const { clientId, clientSecret } = readTraktCredentials();
+        const deviceCode = String(
+            req.body?.deviceCode ?? req.body?.device_code ?? ''
+        );
         if (!clientId || !clientSecret || !deviceCode) {
             res.status(400).json({ status: 'expired' });
             return;

@@ -50,19 +50,26 @@ export function History({
             0
         );
     };
+    const isEn = tv.data.language === 'en';
     if (!entries.length)
         return (
             <Empty>
-                <p>Your viewing history is empty.</p>
+                <p>
+                    {isEn
+                        ? 'Your viewing history is empty.'
+                        : 'Seu histórico de reprodução está vazio.'}
+                </p>
                 <button class="primary" onClick={() => tv.navigate('movies')}>
-                    Browse movies
+                    {isEn ? 'Browse movies' : 'Explorar filmes'}
                 </button>
             </Empty>
         );
     return (
         <>
             <p class="muted">
-                Recently played across all sources, including watched titles.
+                {isEn
+                    ? 'Recently played across all sources, including watched titles.'
+                    : 'Reproduzidos recentemente em todas as fontes.'}
             </p>
             <div class="poster-grid history-list">
                 {entries
@@ -84,7 +91,7 @@ export function History({
                         disabled={page === 0}
                         onClick={() => changePage(page - 1)}
                     >
-                        Previous page
+                        {isEn ? 'Previous page' : 'Página anterior'}
                     </button>
                     <span>
                         {page + 1} / {pages}
@@ -93,7 +100,7 @@ export function History({
                         disabled={page + 1 === pages}
                         onClick={() => changePage(page + 1)}
                     >
-                        Next page
+                        {isEn ? 'Next page' : 'Próxima página'}
                     </button>
                 </div>
             ) : null}

@@ -112,6 +112,8 @@ export class SamsungAvPlaySession {
     private rect: AvPlayRect = { x: 0, y: 0, width: 1920, height: 1080 };
     private url = '';
     private isLive = false;
+    private preparedPoll?: ReturnType<typeof setInterval>;
+    private rectSyncTimer?: ReturnType<typeof setTimeout>;
 
     constructor(private callbacks: AvPlayCallbacks) {}
 
@@ -156,6 +158,9 @@ export class SamsungAvPlaySession {
         const avplay = getSamsungAvPlay();
         if (!this.active || this.isLive || !avplay?.setSpeed) return;
         try {
+            const state = avplay.getState();
+            if (state !== 'READY' && state !== 'PLAYING' && state !== 'PAUSED')
+                return;
             avplay.setSpeed(rate);
         } catch {
             // Ignore unsupported speed
@@ -190,44 +195,8 @@ export class SamsungAvPlaySession {
             this.active = true;
             this.setAvPlayBodyClass(true);
 
-            try {
-                avplay.setDisplayRect(
-                    Math.max(0, Math.round(this.rect.x)),
-                    Math.max(0, Math.round(this.rect.y)),
-                    Math.max(1, Math.round(this.rect.width)),
-                    Math.max(1, Math.round(this.rect.height))
-                );
-            } catch {
-                // Retry once prepared.
-            }
-
-            try {
-                avplay.setDisplayMethod?.('PLAYER_DISPLAY_MODE_LETTER_BOX');
-            } catch {
-                // Optional on some Tizen models.
-            }
-
-            const playBuf = options.bufferSeconds;
-            const resumeBuf = Math.min(20, playBuf * 2);
-            try {
-                avplay.setBufferingParam?.(
-                    'PLAYER_BUFFER_FOR_PLAY',
-                    'PLAYER_BUFFER_SIZE_IN_SECOND',
-                    playBuf
-                );
-                avplay.setBufferingParam?.(
-                    'PLAYER_BUFFER_FOR_RESUME',
-                    'PLAYER_BUFFER_SIZE_IN_SECOND',
-                    resumeBuf
-                );
-                avplay.setTimeoutForBuffering?.(Math.max(15, playBuf * 3));
-            } catch {
-                tvLog().warn(
-                    'player',
-                    `AVPlay buffering params not supported for ${playBuf}s`
-                );
-            }
-
+            // Install listener while still IDLE (before setDisplayRect & prepareAsync),
+            // per NuvioTVSmart Tizen firmware requirement.
             avplay.setListener({
                 onbufferingstart: () => {
                     if (this.generation !== gen) return;
@@ -264,11 +233,18 @@ export class SamsungAvPlaySession {
                     } catch {
                         // Ignore already-stopped state.
                     }
+                    try {
+                        // Close cleanly so Samsung TV exits HDR mode properly.
+                        avplay.close();
+                    } catch {
+                        // Ignore already-closed state.
+                    }
                     this.callbacks.onEnded();
                     this.callbacks.onChanged();
                 },
                 onerror: (eventType: string) => {
                     if (this.generation !== gen) return;
+                    clearInterval(this.preparedPoll);
                     this.bufferingPercent = null;
                     this.paused = true;
                     tvLog().error('player', `AVPlay error: ${eventType}`);
@@ -279,78 +255,138 @@ export class SamsungAvPlaySession {
                 },
             });
 
+            const applyRect = () => {
+                try {
+                    avplay.setDisplayRect(
+                        Math.max(0, Math.round(this.rect.x)),
+                        Math.max(0, Math.round(this.rect.y)),
+                        Math.max(1, Math.round(this.rect.width)),
+                        Math.max(1, Math.round(this.rect.height))
+                    );
+                } catch {
+                    // Retry once prepared.
+                }
+            };
+            applyRect();
+
+            try {
+                avplay.setDisplayMethod?.('PLAYER_DISPLAY_MODE_LETTER_BOX');
+            } catch {
+                // Optional on some Tizen models.
+            }
+
+            const playBuf = options.bufferSeconds;
+            const resumeBuf = Math.min(20, playBuf * 2);
+            try {
+                avplay.setBufferingParam?.(
+                    'PLAYER_BUFFER_FOR_PLAY',
+                    'PLAYER_BUFFER_SIZE_IN_SECOND',
+                    playBuf
+                );
+                avplay.setBufferingParam?.(
+                    'PLAYER_BUFFER_FOR_RESUME',
+                    'PLAYER_BUFFER_SIZE_IN_SECOND',
+                    resumeBuf
+                );
+                avplay.setTimeoutForBuffering?.(Math.max(15, playBuf * 3));
+            } catch {
+                tvLog().warn(
+                    'player',
+                    `AVPlay buffering params not supported for ${playBuf}s`
+                );
+            }
+
             tvLog().info(
                 'player',
                 `AVPlay opening (${options.isLive ? 'live' : 'vod'}, buffer ${playBuf}s)`
             );
 
-            avplay.prepareAsync(
-                () => {
-                    if (this.generation !== gen) return;
+            let preparedHandled = false;
+            const handlePrepared = () => {
+                if (preparedHandled || this.generation !== gen) return;
+                preparedHandled = true;
+                clearInterval(this.preparedPoll);
+                this.preparedPoll = undefined;
+                applyRect();
+                clearTimeout(this.rectSyncTimer);
+                this.rectSyncTimer = setTimeout(() => {
+                    if (this.generation === gen && this.active) applyRect();
+                }, 250);
+                try {
+                    const durMs = avplay.getDuration();
+                    this.duration =
+                        Number.isFinite(durMs) && durMs > 0 ? durMs / 1000 : 0;
+                } catch {
+                    this.duration = 0;
+                }
+                if (
+                    !options.isLive &&
+                    Number.isFinite(options.resumeSeconds) &&
+                    options.resumeSeconds > 0
+                ) {
                     try {
-                        avplay.setDisplayRect(
-                            Math.max(0, Math.round(this.rect.x)),
-                            Math.max(0, Math.round(this.rect.y)),
-                            Math.max(1, Math.round(this.rect.width)),
-                            Math.max(1, Math.round(this.rect.height))
+                        avplay.seekTo(
+                            Math.round(options.resumeSeconds * 1000)
                         );
+                        this.currentTime = options.resumeSeconds;
                     } catch {
-                        // Ignore if rect already applied.
+                        // Seek may be unsupported on some streams.
                     }
-                    try {
-                        const durMs = avplay.getDuration();
-                        this.duration =
-                            Number.isFinite(durMs) && durMs > 0
-                                ? durMs / 1000
-                                : 0;
-                    } catch {
-                        this.duration = 0;
-                    }
-                    if (
-                        !options.isLive &&
-                        Number.isFinite(options.resumeSeconds) &&
-                        options.resumeSeconds > 0
-                    ) {
-                        try {
-                            avplay.seekTo(
-                                Math.round(options.resumeSeconds * 1000)
-                            );
-                            this.currentTime = options.resumeSeconds;
-                        } catch {
-                            // Seek may be unsupported on some streams.
-                        }
-                    }
-                    try {
-                        avplay.play();
-                        this.paused = false;
-                        this.bufferingPercent = null;
-                        this.refreshTracks();
-                        this.callbacks.onPlaying();
-                        this.callbacks.onChanged();
-                    } catch (err) {
-                        tvLog().error(
-                            'player',
-                            `AVPlay play() failed: ${String(err)}`
-                        );
-                        this.callbacks.onError(
-                            'Samsung AVPlay could not start playback.'
-                        );
-                    }
-                },
-                (err: unknown) => {
-                    if (this.generation !== gen) return;
+                }
+                try {
+                    avplay.play();
+                    this.paused = false;
                     this.bufferingPercent = null;
-                    this.paused = true;
+                    this.refreshTracks();
+                    this.callbacks.onPlaying();
+                    this.callbacks.onChanged();
+                } catch (err) {
                     tvLog().error(
                         'player',
-                        `AVPlay prepareAsync failed: ${String(err)}`
+                        `AVPlay play() failed: ${String(err)}`
                     );
                     this.callbacks.onError(
-                        'Samsung AVPlay could not prepare this stream. Check network or switch to HTML5 in Settings → Playback.'
+                        'Samsung AVPlay could not start playback.'
                     );
-                    this.callbacks.onChanged();
                 }
-            );
+            };
+
+            // Tizen 6 firmware workaround: some models reach READY without firing
+            // prepareAsync's success callback. Poll every 400ms for up to 20s.
+            const pollDeadline = Date.now() + 20000;
+            this.preparedPoll = setInterval(() => {
+                if (
+                    preparedHandled ||
+                    this.generation !== gen ||
+                    Date.now() > pollDeadline
+                ) {
+                    clearInterval(this.preparedPoll);
+                    this.preparedPoll = undefined;
+                    return;
+                }
+                try {
+                    if (avplay.getState() === 'READY') handlePrepared();
+                } catch {
+                    // Ignore transient state read errors.
+                }
+            }, 400);
+
+            avplay.prepareAsync(handlePrepared, (err: unknown) => {
+                if (preparedHandled || this.generation !== gen) return;
+                preparedHandled = true;
+                clearInterval(this.preparedPoll);
+                this.preparedPoll = undefined;
+                this.bufferingPercent = null;
+                this.paused = true;
+                tvLog().error(
+                    'player',
+                    `AVPlay prepareAsync failed: ${String(err)}`
+                );
+                this.callbacks.onError(
+                    'Samsung AVPlay could not prepare this stream. Check network or switch to HTML5 in Settings → Playback.'
+                );
+                this.callbacks.onChanged();
+            });
             this.callbacks.onChanged();
             return true;
         } catch (err) {
@@ -504,6 +540,7 @@ export class SamsungAvPlaySession {
         const avplay = getSamsungAvPlay();
         if (!avplay || !this.active || !avplay.setSelectTrack) return;
         try {
+            if (avplay.getState() !== 'PLAYING') return;
             avplay.setSelectTrack('AUDIO', index);
             this.activeAudioTrack = index;
             this.callbacks.onChanged();
@@ -516,6 +553,8 @@ export class SamsungAvPlaySession {
         const avplay = getSamsungAvPlay();
         if (!avplay || !this.active) return;
         try {
+            const state = avplay.getState();
+            if (state !== 'PLAYING' && state !== 'PAUSED') return;
             if (index === null) {
                 avplay.setSilentSubtitle?.(true);
                 this.activeSubtitleTrack = null;
@@ -535,6 +574,10 @@ export class SamsungAvPlaySession {
 
     stop() {
         this.generation++;
+        clearInterval(this.preparedPoll);
+        this.preparedPoll = undefined;
+        clearTimeout(this.rectSyncTimer);
+        this.rectSyncTimer = undefined;
         this.bufferingPercent = null;
         this.audioTracks = [];
         this.subtitleTracks = [];

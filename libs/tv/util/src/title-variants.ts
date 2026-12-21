@@ -40,8 +40,13 @@ export function parseTitleVariant(rawTitle: string): ParsedVariant {
     const title = (rawTitle || '').trim();
     let isSubtitled = false;
     let isDubbed = false;
+    let isDual = false;
     let is4k = false;
     let isFhd = false;
+    let isHd = false;
+    let isSd = false;
+    let isHdr = false;
+    let is60fps = false;
     let isCinema = false;
     let isH265 = false;
 
@@ -50,7 +55,11 @@ export function parseTitleVariant(rawTitle: string): ParsedVariant {
         if (t === 'l' || t === 'leg' || t === 'legendado' || t === 'sub' || t === 'subtitled') {
             isSubtitled = true;
         }
-        if (t === 'dub' || t === 'dublado' || t === 'dual') {
+        if (t === 'dual') {
+            isDual = true;
+            isDubbed = true;
+        }
+        if (t === 'dub' || t === 'dublado') {
             isDubbed = true;
         }
         if (t === '4k' || t === 'uhd' || t === '2160p') {
@@ -58,6 +67,18 @@ export function parseTitleVariant(rawTitle: string): ParsedVariant {
         }
         if (t === 'fhd' || t === '1080p') {
             isFhd = true;
+        }
+        if (t === 'hd' || t === '720p') {
+            isHd = true;
+        }
+        if (t === 'sd' || t === '480p') {
+            isSd = true;
+        }
+        if (t === 'hdr' || t === 'hdr10' || t === 'dv' || t === 'dolby') {
+            isHdr = true;
+        }
+        if (t === '60fps' || t === 'fps60') {
+            is60fps = true;
         }
         if (t === 'cinema' || t === 'cine' || t === 'cam' || t === 'hdcam' || t === 'ts') {
             isCinema = true;
@@ -75,13 +96,33 @@ export function parseTitleVariant(rawTitle: string): ParsedVariant {
         let matched = false;
         for (const p of parts) {
             const before =
-                isSubtitled || isDubbed || is4k || isFhd || isCinema || isH265;
+                isSubtitled ||
+                isDubbed ||
+                isDual ||
+                is4k ||
+                isFhd ||
+                isHd ||
+                isSd ||
+                isHdr ||
+                is60fps ||
+                isCinema ||
+                isH265;
             inspectToken(p);
             const after =
-                isSubtitled || isDubbed || is4k || isFhd || isCinema || isH265;
+                isSubtitled ||
+                isDubbed ||
+                isDual ||
+                is4k ||
+                isFhd ||
+                isHd ||
+                isSd ||
+                isHdr ||
+                is60fps ||
+                isCinema ||
+                isH265;
             if (
                 after !== before ||
-                /^(l|leg|legendado|dub|dublado|4k|uhd|fhd|hd|sd|cam|hdcam|ts|cinema|cine|h265|hevc|dual|sub|pt|br)$/i.test(
+                /^(l|leg|legendado|dub|dublado|4k|uhd|fhd|1080p|hd|720p|sd|480p|hdr|hdr10|dv|dolby|60fps|cam|hdcam|ts|cinema|cine|h265|hevc|dual|sub|pt|br)$/i.test(
                     p
                 )
             ) {
@@ -93,7 +134,7 @@ export function parseTitleVariant(rawTitle: string): ParsedVariant {
 
     // Also inspect trailing standalone tags like "Title 4K" or "Title DUB"
     cleaned = cleaned.replace(
-        /(?:\s*[-|]\s*|\s+)(4k|uhd|fhd|h265|hevc|cinema|cine|hdcam|cam|dublado|legendado|dub|leg)\s*$/i,
+        /(?:\s*[-|]\s*|\s+)(4k|uhd|fhd|1080p|hd|720p|sd|hdr|hdr10|60fps|h265|hevc|cinema|cine|hdcam|cam|dublado|legendado|dub|leg|dual)\s*$/i,
         (_m, tok: string) => {
             inspectToken(tok);
             return '';
@@ -113,8 +154,14 @@ export function parseTitleVariant(rawTitle: string): ParsedVariant {
 
     const labels: string[] = [];
     if (is4k) labels.push('4K');
+    else if (isFhd) labels.push('FHD');
+    else if (isHd) labels.push('HD');
+    else if (isSd) labels.push('SD');
+    if (isHdr) labels.push('HDR');
+    if (is60fps) labels.push('60FPS');
     if (isCinema) labels.push('Cinema');
-    if (isSubtitled) labels.push('Legendado');
+    if (isDual) labels.push('Dual Áudio');
+    else if (isSubtitled) labels.push('Legendado');
     else if (isDubbed || (!isSubtitled && !isCinema)) labels.push('Dublado');
     if (isH265 && !is4k) labels.push('H265');
 
@@ -145,15 +192,52 @@ export function parseTitleVariant(rawTitle: string): ParsedVariant {
     };
 }
 
+function extractItemYear(item: Media): number {
+    const candidates = [
+        item.metadata?.year,
+        item.year,
+        item.raw?.['releaseDate'],
+        item.raw?.['year'],
+        item.title,
+    ];
+    for (const c of candidates) {
+        if (c === undefined || c === null) continue;
+        const m = String(c).match(/\b(19\d{2}|20\d{2})\b/);
+        if (m) {
+            const y = Number.parseInt(m[1], 10);
+            if (y >= 1920 && y <= 2035) return y;
+        }
+    }
+    return 0;
+}
+
+function extractItemTmdbId(item: Media): string {
+    const rawId =
+        item.metadata?.tmdbId ??
+        item.raw?.['tmdb_id'] ??
+        item.raw?.['tmdb'];
+    if (typeof rawId === 'number' && rawId > 0) return String(rawId);
+    if (typeof rawId === 'string' && /^\d+$/.test(rawId.trim())) {
+        return rawId.trim();
+    }
+    return '';
+}
+
 /**
  * Unifies duplicate movie/series entries (e.g. [4K], [L], [Cinema], Dublado) into a single
- * poster item, attaching all variants to `raw.__variants` and a concise badge to `raw.__variantBadge`.
+ * poster item using TMDB-first + remake-safe TitleYearLogic (never merges distinct release years).
  */
 export function unifyMediaVariants(items: Media[]): Media[] {
     const groups = new Map<
         string,
-        { order: number; entries: { item: Media; parsed: ParsedVariant }[] }
+        {
+            order: number;
+            year: number;
+            titleKey: string;
+            entries: { item: Media; parsed: ParsedVariant }[];
+        }
     >();
+    const titleToKeys = new Map<string, string[]>();
     const passthrough: { order: number; item: Media }[] = [];
 
     items.forEach((item, index) => {
@@ -162,12 +246,49 @@ export function unifyMediaVariants(items: Media[]): Media[] {
             return;
         }
         const parsed = parseTitleVariant(item.title);
-        const key = `${item.kind}:${parsed.normalizedKey}`;
+        const tmdbId = extractItemTmdbId(item);
+        const year = extractItemYear(item);
+        const titleKey = `${item.kind}:${parsed.normalizedKey}`;
+
+        let key = tmdbId
+            ? `${item.kind}:tmdb:${tmdbId}`
+            : year > 0
+              ? `${titleKey}:${year}`
+              : titleKey;
+
+        // Remake-safe merge: if this item has no year, attach to an existing single-year group
+        // with the same title; if this item HAS a year and a yearless group exists, adopt it.
+        if (!tmdbId && !groups.has(key)) {
+            const siblings = titleToKeys.get(titleKey) ?? [];
+            if (year === 0 && siblings.length === 1) {
+                key = siblings[0];
+            } else if (year > 0 && siblings.includes(titleKey)) {
+                const yearless = groups.get(titleKey);
+                if (yearless && yearless.year === 0) {
+                    groups.delete(titleKey);
+                    yearless.year = year;
+                    groups.set(key, yearless);
+                    const idx = siblings.indexOf(titleKey);
+                    if (idx >= 0) siblings[idx] = key;
+                }
+            }
+        }
+
         const existing = groups.get(key);
         if (existing) {
             existing.entries.push({ item, parsed });
         } else {
-            groups.set(key, { order: index, entries: [{ item, parsed }] });
+            groups.set(key, {
+                order: index,
+                year,
+                titleKey,
+                entries: [{ item, parsed }],
+            });
+            const siblings = titleToKeys.get(titleKey) ?? [];
+            if (!siblings.includes(key)) {
+                siblings.push(key);
+                titleToKeys.set(titleKey, siblings);
+            }
         }
     });
 
@@ -177,15 +298,41 @@ export function unifyMediaVariants(items: Media[]): Media[] {
         const sorted = [...group.entries].sort(
             (a, b) => b.parsed.priority - a.parsed.priority
         );
-        const primary = sorted[0];
-        const variants = sorted.map((e) => ({
-            ...e.item,
-            raw: {
-                ...e.item.raw,
-                __variantLabel: e.parsed.label,
-            },
-        }));
+        // Disambiguate colliding labels (e.g. two "Dublado" entries from different containers or streams).
+        const labelCounts = new Map<string, number>();
+        for (const e of sorted) {
+            labelCounts.set(
+                e.parsed.label,
+                (labelCounts.get(e.parsed.label) ?? 0) + 1
+            );
+        }
+        const seenDisambig = new Map<string, number>();
+        const variants = sorted.map((e) => {
+            let finalLabel = e.parsed.label;
+            if ((labelCounts.get(finalLabel) ?? 0) > 1) {
+                const ext =
+                    typeof e.item.raw?.['container_extension'] === 'string' &&
+                    e.item.raw['container_extension'].trim()
+                        ? e.item.raw['container_extension'].trim().toUpperCase()
+                        : '';
+                const candidate = ext ? `${finalLabel} (${ext})` : finalLabel;
+                const count = (seenDisambig.get(candidate) ?? 0) + 1;
+                seenDisambig.set(candidate, count);
+                finalLabel =
+                    count > 1 || !ext
+                        ? `${candidate} #${count}`
+                        : candidate;
+            }
+            return {
+                ...e.item,
+                raw: {
+                    ...e.item.raw,
+                    __variantLabel: finalLabel,
+                },
+            };
+        });
 
+        const primary = sorted[0];
         const has4k = sorted.some((e) => e.parsed.is4k);
         const hasSub = sorted.some((e) => e.parsed.isSubtitled);
         const hasDub = sorted.some((e) => !e.parsed.isSubtitled);

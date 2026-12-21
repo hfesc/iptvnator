@@ -184,6 +184,9 @@ test('Tizen registers used media keys only, survives an unsupported key and exit
         'MediaRewind',
         'MediaFastForward',
         'MediaPlayPause',
+        'Info',
+        'ChannelUp',
+        'ChannelDown',
     ]);
     assert.deepEqual(warnings, [
         ['TV remote key registration failed: MediaPause'],

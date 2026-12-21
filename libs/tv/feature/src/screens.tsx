@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { RecentChannels } from './recent-channels';
 import type { HomeFeature } from './use-home-feature';
 import { storedMediaPoster } from '@iptvnator/tv/data-access';
@@ -117,24 +118,33 @@ export function Home({
                     {tv.data.sources.length ? (
                         <>
                             <p>
-                                Watch a title or save a favorite to see it here,
-                                across all your sources.
+                                {lang === 'en'
+                                    ? 'Watch a title or save a favorite to see it here, across all your sources.'
+                                    : 'Assista a um título ou salve um favorito para vê-lo aqui.'}
                             </p>
                             <button
                                 class="primary"
                                 onClick={() => tv.navigate('movies')}
                             >
-                                Browse movies
+                                {lang === 'en'
+                                    ? 'Browse movies'
+                                    : 'Explorar filmes'}
                             </button>
                         </>
                     ) : (
                         <>
-                            <h2>Your screen, your sources.</h2>
+                            <h2>
+                                {lang === 'en'
+                                    ? 'Your screen, your sources.'
+                                    : 'Sua tela, suas fontes.'}
+                            </h2>
                             <button
                                 class="primary"
                                 onClick={() => tv.navigate('sources')}
                             >
-                                Add your first source
+                                {lang === 'en'
+                                    ? 'Add your first source'
+                                    : 'Adicionar primeira fonte'}
                             </button>
                         </>
                     )}
@@ -146,8 +156,9 @@ export function Home({
 export function CatalogScreen({ tv }: { tv: TvModel }) {
     const r = tv.route;
     const rawList = tv.catalog.items;
+    const shouldUnify = tv.data.uiFlags?.unifyVariants !== false;
     const list =
-        r.kind === 'movie' || r.kind === 'series'
+        shouldUnify && (r.kind === 'movie' || r.kind === 'series')
             ? unifyMediaVariants(rawList)
             : rawList;
     const lang = tv.data.language;
@@ -160,7 +171,24 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
     const showcaseRails = showShowcase
         ? buildCatalogShowcaseRails(r.kind as 'movie' | 'series', list, lang)
         : [];
-    const heroItem = showShowcase ? (showcaseRails[0]?.items[0] ?? list[0]) : undefined;
+    const defaultHero = showShowcase
+        ? (showcaseRails[0]?.items[0] ?? list[0])
+        : undefined;
+    // IPVIO-Stream BillboardSettleLogic: 300ms focus settle debounce prevents backdrop flicker.
+    const [focusedHero, setFocusedHero] = useState<Media | undefined>(
+        undefined
+    );
+    const heroDebounceRef = useRef<ReturnType<typeof setTimeout>>();
+    useEffect(() => {
+        setFocusedHero(undefined);
+        clearTimeout(heroDebounceRef.current);
+        return () => clearTimeout(heroDebounceRef.current);
+    }, [r.view, r.kind, r.category, r.query]);
+    const scheduleHeroPreview = (item: Media) => {
+        clearTimeout(heroDebounceRef.current);
+        heroDebounceRef.current = setTimeout(() => setFocusedHero(item), 300);
+    };
+    const heroItem = showShowcase ? (focusedHero ?? defaultHero) : undefined;
     const quickCategories = tv.catalog.categories.slice(0, 12);
 
     return (
@@ -225,6 +253,7 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                                         title: mediaTitle(item),
                                     }}
                                     open={() => tv.open(item)}
+                                    onFocus={scheduleHeroPreview}
                                 />
                             ))}
                         </div>

@@ -36,7 +36,6 @@ nav button[aria-current='page'],
     color: var(--tv-text);
     box-shadow: inset var(--tv-selected-bar) 0 0 var(--tv-accent);
 }
-.top-nav-tab[aria-current='page'],
 .favorite-types button[aria-pressed='true'],
 .filters button[aria-pressed='true'],
 .programme-guide-days button[aria-pressed='true'] {
@@ -95,15 +94,13 @@ button:disabled {
     color: var(--tv-muted);
 }
 
-/* Cards: Netflix zoom (1.08) + crisp white frame + cinema elevation shadow. */
+/* Cards: crisp shadowless white frame + smooth GPU-only scale (zero-jank on Tizen/webOS). */
 .poster-card,
 .resume-card,
 .person-chip,
 .episode,
 .channel-card {
-    transition:
-        transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
-        box-shadow 0.16s ease-out;
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .poster-card:focus,
 .resume-card:focus,
@@ -119,7 +116,6 @@ button:disabled {
 .episode:focus .episode-frame {
     outline: var(--tv-focus-width) solid var(--app-focus-ring-color);
     outline-offset: var(--tv-focus-offset);
-    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.85);
 }
 .poster-card:focus,
 .resume-card:focus,
@@ -127,6 +123,16 @@ button:disabled {
 .episode:focus,
 .channel-card:focus {
     transform: scale(var(--tv-focus-scale));
+}
+.nuvio-profile-tile:focus {
+    outline: none;
+    background: transparent;
+    color: var(--tv-text);
+    transform: scale(1.04);
+}
+.nuvio-profile-tile:focus .nuvio-avatar {
+    border: 6px solid var(--app-focus-ring-color);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
 }
 .person-chip:focus .person-avatar {
     outline: var(--tv-focus-width) solid var(--app-focus-ring-color);

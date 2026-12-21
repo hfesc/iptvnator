@@ -311,7 +311,7 @@ export function VirtualCollection<T extends { id: string }>({
             />
             {busy ? (
                 <p class="load-more-status" role="status">
-                    Loading more…
+                    Carregando mais…
                 </p>
             ) : error ? (
                 <div class="load-more-status" role="alert">
