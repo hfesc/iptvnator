@@ -21,7 +21,14 @@ interface SimpleStorage {
 }
 
 function getStorage(): SimpleStorage | undefined {
-    return (globalThis as { localStorage?: SimpleStorage }).localStorage;
+    try {
+        const g = (
+            typeof self !== 'undefined' ? self : undefined
+        ) as { localStorage?: SimpleStorage } | undefined;
+        return g?.localStorage;
+    } catch {
+        return undefined;
+    }
 }
 
 function hydrate() {

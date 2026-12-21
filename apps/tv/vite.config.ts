@@ -10,7 +10,10 @@ const paths = JSON.parse(readFileSync('tsconfig.base.json', 'utf8'))
 export default defineConfig({
     root: resolve(workspace, 'apps/tv'),
     base: './',
-    define: { __TV_BUILD_INFO__: JSON.stringify(buildInfo) },
+    define: {
+        __TV_BUILD_INFO__: JSON.stringify(buildInfo),
+        globalThis: 'window',
+    },
     plugins: [
         preact({ devToolsEnabled: false }),
         {
