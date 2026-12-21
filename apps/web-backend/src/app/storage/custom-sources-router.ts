@@ -197,9 +197,12 @@ export function createCustomSourcesPlaybackRouter(
             .send(lines.join('\n') + '\n');
     });
 
-    router.get('/custom/stream/gdrive/:fileId', async (req, res) => {
-        if (!checkToken(req, res)) return;
-        const fileId = String(req.params['fileId'] ?? '').trim();
+    const streamDriveFile = async (
+        req: Request,
+        res: Response,
+        rawFileId: string
+    ) => {
+        const fileId = rawFileId.replace(/\.[a-z0-9]{2,5}$/i, '').trim();
         if (!DRIVE_ID_RE.test(fileId)) {
             res.status(400).json({ message: 'Invalid Google Drive fileId.' });
             return;
@@ -243,8 +246,14 @@ export function createCustomSourcesPlaybackRouter(
                 return;
             }
             res.status(upstream.status);
-            res.set('Content-Type', ct.startsWith('application/octet-stream') ? 'video/mp4' : ct);
-            res.set('Accept-Ranges', upstream.headers.get('accept-ranges') || 'bytes');
+            res.set(
+                'Content-Type',
+                ct.startsWith('application/octet-stream') ? 'video/mp4' : ct
+            );
+            res.set(
+                'Accept-Ranges',
+                upstream.headers.get('accept-ranges') || 'bytes'
+            );
             const cl = upstream.headers.get('content-length');
             if (cl) res.set('Content-Length', cl);
             const cr = upstream.headers.get('content-range');
@@ -269,7 +278,186 @@ export function createCustomSourcesPlaybackRouter(
                 });
             }
         }
+    };
+
+    router.get('/custom/stream/gdrive/:fileId', async (req, res) => {
+        if (!checkToken(req, res)) return;
+        await streamDriveFile(req, res, String(req.params['fileId'] ?? ''));
     });
+
+    // Mini Xtream Codes API so custom catalogs appear natively in the Series tab
+    // with structured Seasons, Episodes, Continue Watching, and Autoplay.
+    function buildXtreamSeries(catalog: CustomSourceCatalog) {
+        const seriesMap = new Map<
+            string,
+            {
+                id: number;
+                name: string;
+                cover: string;
+                categoryId: string;
+                episodes: Record<
+                    string,
+                    {
+                        id: string;
+                        episode_num: number;
+                        title: string;
+                        container_extension: string;
+                        season: number;
+                        info: { movie_image: string };
+                    }[]
+                >;
+            }
+        >();
+        let nextId = 1;
+        for (const item of catalog.items) {
+            if (!item.driveId) continue;
+            const epMatch = item.title.match(/S(\d{1,2})E(\d{1,3})/i);
+            const seasonNum = epMatch ? Number.parseInt(epMatch[1], 10) : 1;
+            const epNum = epMatch ? Number.parseInt(epMatch[2], 10) : 1;
+            const isLeg = /\[legendado\]/i.test(item.title);
+            const baseShow = (item.group.split('·')[0] || catalog.title).trim();
+            const seriesName = isLeg ? `${baseShow} [L]` : baseShow;
+            let entry = seriesMap.get(seriesName);
+            if (!entry) {
+                entry = {
+                    id: nextId++,
+                    name: seriesName,
+                    cover: item.logo || '',
+                    categoryId: '1',
+                    episodes: {},
+                };
+                seriesMap.set(seriesName, entry);
+            }
+            const epTitle = item.title
+                .replace(/^.*?S\d{1,2}E\d{1,3}\s*[-–]\s*/i, '')
+                .replace(/\s*\[(legendado|dublado|original)\]\s*$/i, '')
+                .trim();
+            const sKey = String(seasonNum);
+            if (!entry.episodes[sKey]) entry.episodes[sKey] = [];
+            entry.episodes[sKey].push({
+                id: item.driveId,
+                episode_num: epNum,
+                title: epTitle || `Episódio ${epNum}`,
+                container_extension: 'mp4',
+                season: seasonNum,
+                info: { movie_image: item.logo || '' },
+            });
+        }
+        return Array.from(seriesMap.values());
+    }
+
+    router.get('/custom/xtream/:slug/player_api.php', (req, res) => {
+        const pass = String(req.query['password'] ?? '').trim();
+        if (accessToken && pass !== accessToken) {
+            res.status(401).json({ user_info: { auth: 0 } });
+            return;
+        }
+        const slug = String(req.params['slug'] ?? '').trim().toLowerCase();
+        const raw = SLUG_RE.test(slug)
+            ? storage.playlists.getAppState(`${KEY_PREFIX}${slug}`)
+            : null;
+        if (!raw) {
+            res.status(404).json({ message: 'Custom source not found' });
+            return;
+        }
+        const catalog = JSON.parse(raw) as CustomSourceCatalog;
+        const action = String(req.query['action'] ?? '').trim();
+        const seriesList = buildXtreamSeries(catalog);
+
+        if (!action) {
+            res.json({
+                user_info: {
+                    username: String(req.query['username'] ?? 'iptv'),
+                    status: 'Active',
+                    auth: 1,
+                    exp_date: '2099999999',
+                    max_connections: '10',
+                },
+                server_info: {
+                    url: req.get('host') || 'iptv.hfesc.dev',
+                    port: '443',
+                    https_port: '443',
+                    server_protocol: 'https',
+                },
+            });
+            return;
+        }
+        if (
+            action === 'get_live_categories' ||
+            action === 'get_live_streams' ||
+            action === 'get_vod_categories' ||
+            action === 'get_vod_streams'
+        ) {
+            res.json([]);
+            return;
+        }
+        if (action === 'get_series_categories') {
+            res.json([{ category_id: '1', category_name: catalog.title }]);
+            return;
+        }
+        if (action === 'get_series') {
+            res.json(
+                seriesList.map((s) => ({
+                    num: s.id,
+                    name: s.name,
+                    series_id: s.id,
+                    cover: s.cover,
+                    plot: '',
+                    cast: '',
+                    director: '',
+                    genre: 'Reality',
+                    releaseDate: '2022',
+                    rating: '8.0',
+                    rating_5based: 4,
+                    category_id: s.categoryId,
+                }))
+            );
+            return;
+        }
+        if (action === 'get_series_info') {
+            const sid = Number.parseInt(
+                String(req.query['series_id'] ?? '0'),
+                10
+            );
+            const found = seriesList.find((s) => s.id === sid);
+            if (!found) {
+                res.json({ seasons: [], info: {}, episodes: {} });
+                return;
+            }
+            const seasons = Object.keys(found.episodes)
+                .map((n) => Number.parseInt(n, 10))
+                .sort((a, b) => a - b)
+                .map((season_number) => ({
+                    season_number,
+                    name: `Temporada ${season_number}`,
+                    episode_count: found.episodes[String(season_number)].length,
+                }));
+            res.json({
+                seasons,
+                info: {
+                    name: found.name,
+                    cover: found.cover,
+                    category_id: found.categoryId,
+                    releaseDate: '2022',
+                },
+                episodes: found.episodes,
+            });
+            return;
+        }
+        res.json([]);
+    });
+
+    router.get(
+        '/custom/xtream/:slug/series/:user/:pass/:fileId',
+        async (req, res) => {
+            const pass = String(req.params['pass'] ?? '').trim();
+            if (accessToken && pass !== accessToken) {
+                res.status(401).json({ message: 'Invalid password' });
+                return;
+            }
+            await streamDriveFile(req, res, String(req.params['fileId'] ?? ''));
+        }
+    );
 
     return router;
 }
