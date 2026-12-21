@@ -282,7 +282,9 @@ export class XtreamProvider implements ProviderClient {
                 url: this.client.stream('live', item.providerId, format),
             };
         }
-        if (item.kind === 'episode')
+        if (item.kind === 'episode') {
+            const direct = text(item.raw.direct_source);
+            if (direct) return { url: direct };
             return {
                 url: this.client.stream(
                     'series',
@@ -290,6 +292,7 @@ export class XtreamProvider implements ProviderClient {
                     text(item.raw.container_extension)
                 ),
             };
+        }
         let source =
             resolveXtreamVodPlaybackSource(
                 item.raw.details as XtreamVodDetails

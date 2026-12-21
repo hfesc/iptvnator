@@ -302,6 +302,7 @@ export function createCustomSourcesPlaybackRouter(
                         episode_num: number;
                         title: string;
                         container_extension: string;
+                        direct_source: string;
                         season: number;
                         info: { movie_image: string };
                     }[]
@@ -309,6 +310,7 @@ export function createCustomSourcesPlaybackRouter(
             }
         >();
         let nextId = 1;
+        let nextEpId = 1001;
         for (const item of catalog.items) {
             if (!item.driveId) continue;
             const epMatch = item.title.match(/S(\d{1,2})E(\d{1,3})/i);
@@ -335,10 +337,11 @@ export function createCustomSourcesPlaybackRouter(
             const sKey = String(seasonNum);
             if (!entry.episodes[sKey]) entry.episodes[sKey] = [];
             entry.episodes[sKey].push({
-                id: item.driveId,
+                id: String(nextEpId++),
                 episode_num: epNum,
                 title: epTitle || `Episódio ${epNum}`,
                 container_extension: 'gdrive',
+                direct_source: `https://drive.google.com/file/d/${encodeURIComponent(item.driveId)}/preview`,
                 season: seasonNum,
                 info: { movie_image: item.logo || '' },
             });
