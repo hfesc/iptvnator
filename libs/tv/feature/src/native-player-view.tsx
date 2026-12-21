@@ -176,6 +176,7 @@ export function NativePlayerView({
     }, [current?.id]);
 
     const activePlayer = tv.player.current;
+    const embedUrl = activePlayer?.embedUrl ?? null;
     const streamInfo = activePlayer?.streamInfo;
     const isRecovering = !!activePlayer?.recovering;
     const usingAvPlay = !!activePlayer?.usingAvPlay;
@@ -369,14 +370,24 @@ export function NativePlayerView({
                 ref={video}
                 playsInline
                 preload="metadata"
-                hidden={usingAvPlay}
+                hidden={usingAvPlay || !!embedUrl}
             />
+            {embedUrl ? (
+                <iframe
+                    class="player-embed-iframe"
+                    src={embedUrl}
+                    allow="autoplay; fullscreen; encrypted-media"
+                    allowFullScreen
+                    frameBorder="0"
+                    title={current ? mediaTitle(current) : 'Google Drive Preview'}
+                />
+            ) : null}
             {hasSamsungAvPlay() ? (
                 <object
                     id="av-player"
                     type="application/avplayer"
                     class="avplay-object"
-                    hidden={!usingAvPlay}
+                    hidden={!usingAvPlay || !!embedUrl}
                 />
             ) : null}
             {tv.fullscreen && indicator ? (
@@ -392,7 +403,39 @@ export function NativePlayerView({
                     play={upNext.play}
                 />
             ) : null}
-            {tv.fullscreen ? (
+            {tv.fullscreen && embedUrl ? (
+                <div class="player-embed-bar">
+                    <div class="actions">
+                        <button
+                            data-focus="player-back"
+                            class="player-icon-btn"
+                            aria-label={tvText(lang, 'player.back')}
+                            onClick={back}
+                        >
+                            <PlayerIcon name="back" />
+                            <span>{tvText(lang, 'player.back')}</span>
+                        </button>
+                        {vod.next ? (
+                            <button
+                                data-focus="player-next"
+                                class="player-icon-btn"
+                                onClick={() => vod.playNext()}
+                            >
+                                <span>
+                                    {tvText(lang, 'player.nextEpisode')}
+                                </span>
+                            </button>
+                        ) : null}
+                        <span class="player-embed-title">
+                            {current ? mediaTitle(current) : ''}
+                            {current?.kind === 'episode' && episodeCode(current)
+                                ? ` · ${episodeCode(current)}`
+                                : ''}
+                        </span>
+                    </div>
+                    <span class="player-meta-pill">Google Drive Preview</span>
+                </div>
+            ) : tv.fullscreen ? (
                 <div
                     class={`player-controls ${controls.visible || tv.error || hasProgressWarning ? '' : 'dormant'}`}
                     data-controls-idle={

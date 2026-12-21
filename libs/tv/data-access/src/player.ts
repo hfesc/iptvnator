@@ -333,6 +333,7 @@ export class NativePlayer {
         failed: boolean;
     };
     private restoreTimer?: ReturnType<typeof setInterval>;
+    private _embedUrl: string | null = null;
     private generation = 0;
     private handlers: Record<string, () => void>;
     constructor(
@@ -512,6 +513,20 @@ export class NativePlayer {
         }
         if (document.hidden) this.video.pause();
     };
+    get embedUrl(): string | null {
+        return this._embedUrl;
+    }
+    private resolveEmbedUrl(url: string): string | null {
+        const customMatch = url.match(/\/([A-Za-z0-9_-]{15,})\.gdrive(?:\?|$)/i);
+        if (customMatch) {
+            return `https://drive.google.com/file/d/${encodeURIComponent(customMatch[1])}/preview`;
+        }
+        const driveMatch = url.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{15,})/i);
+        if (driveMatch) {
+            return `https://drive.google.com/file/d/${encodeURIComponent(driveMatch[1])}/preview`;
+        }
+        return null;
+    }
     async play(item: Media, playback: Playback, resume: number, revision = 0) {
         this.stop();
         const generation = ++this.generation;
@@ -524,6 +539,14 @@ export class NativePlayer {
             'player',
             `Opening ${item.kind} (${mediaType(playback.url)})`
         );
+        const embed = this.resolveEmbedUrl(playback.url);
+        if (embed) {
+            this._embedUrl = embed;
+            this.confirmed = true;
+            this.onPlaying(item);
+            this.changed();
+            return;
+        }
         if (item.kind !== 'live' && Number.isFinite(resume) && resume > 0)
             this.startRestore(resume);
         this.confirmed = false;
@@ -702,6 +725,7 @@ export class NativePlayer {
         this.cancelRestore();
         this.item = undefined;
         this.confirmed = false;
+        this._embedUrl = null;
         this.stallRecovering = false;
         this.lastProgressAt = 0;
         this.lastProgressTime = -1;
@@ -730,6 +754,7 @@ export class NativePlayer {
         this.video.load();
     }
     resume() {
+        if (this._embedUrl) return;
         if (this.avplay.isActive) {
             this.avplay.resume();
             return;
@@ -740,6 +765,7 @@ export class NativePlayer {
             .catch(() => this.failure('Playback could not resume.'));
     }
     pause() {
+        if (this._embedUrl) return;
         if (this.avplay.isActive) {
             this.avplay.pause();
             return;

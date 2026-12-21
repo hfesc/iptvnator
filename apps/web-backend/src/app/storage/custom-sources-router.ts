@@ -338,7 +338,7 @@ export function createCustomSourcesPlaybackRouter(
                 id: item.driveId,
                 episode_num: epNum,
                 title: epTitle || `Episódio ${epNum}`,
-                container_extension: 'mp4',
+                container_extension: 'gdrive',
                 season: seasonNum,
                 info: { movie_image: item.logo || '' },
             });
