@@ -3,6 +3,8 @@ import {
     CatalogSort,
     Kind,
     catalogTitleMatcher,
+    extractRawRating,
+    extractReleaseYear,
     sortCatalog,
     text,
 } from '@iptvnator/tv/util';
@@ -58,9 +60,15 @@ export class XtreamCatalogOrder {
                 raw,
                 title,
                 addedAt:
-                    order === 'recent'
+                    order === 'recent' || order === 'release'
                         ? xtreamCatalogTimestamp(raw, kind === 'series')
                         : undefined,
+                releaseYear:
+                    order === 'release' || order === 'rating'
+                        ? extractReleaseYear(raw, title)
+                        : undefined,
+                rating:
+                    order === 'rating' ? extractRawRating(raw) : undefined,
             });
         }
         const sorted = sortCatalog(matching, order).map(({ raw }) => raw);

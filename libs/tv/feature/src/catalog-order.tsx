@@ -52,7 +52,19 @@ export function CatalogOrder({
                         value: 'recent',
                         label: isEn
                             ? 'Date added (latest first)'
-                            : 'Mais recentes primeiro',
+                            : 'Adicionados recentemente',
+                    },
+                    {
+                        value: 'release',
+                        label: isEn
+                            ? 'Release year (newest first)'
+                            : 'Ano de lançamento (mais novos)',
+                    },
+                    {
+                        value: 'rating',
+                        label: isEn
+                            ? 'Top rated (IMDb / TMDB)'
+                            : 'Melhor nota (IMDb / TMDB)',
                     },
                     {
                         value: 'title',

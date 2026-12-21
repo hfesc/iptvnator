@@ -20,12 +20,11 @@ interface SimpleStorage {
     setItem(key: string, value: string): void;
 }
 
+declare const window: { localStorage?: SimpleStorage } | undefined;
+
 function getStorage(): SimpleStorage | undefined {
     try {
-        const g = (
-            typeof self !== 'undefined' ? self : undefined
-        ) as { localStorage?: SimpleStorage } | undefined;
-        return g?.localStorage;
+        return typeof window !== 'undefined' ? window.localStorage : undefined;
     } catch {
         return undefined;
     }

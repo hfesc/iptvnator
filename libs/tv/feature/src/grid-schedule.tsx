@@ -30,23 +30,33 @@ export function GridSchedule({
     catalog: ReturnType<typeof useCatalog>;
     close: () => void;
 }) {
+    const isEn = tv.data.language === 'en';
     const [now, setNow] = useState(Date.now);
     const [axis, setAxis] = useState(() => guideWindow(Date.now()));
-    // Pin only the opening channel. Switching while browsing must not reorder rows.
-    const opening = useRef(
-        tv.playingCategory === category ? tv.playing : undefined
+    // Anchor on the currently playing or selected channel so returning to the guide
+    // always starts right at that channel in its natural order (or pinned if not yet paged).
+    const anchor = useRef(
+        tv.playing?.kind === 'live'
+            ? tv.playing
+            : tv.selected?.kind === 'live'
+              ? tv.selected
+              : undefined
+    );
+    const anchorInCatalog = useMemo(
+        () =>
+            anchor.current
+                ? catalog.catalog.items.findIndex(
+                      (m) => m.id === anchor.current?.id
+                  )
+                : -1,
+        [catalog.catalog.items]
     );
     const items = useMemo(
         () =>
-            opening.current
-                ? [
-                      opening.current,
-                      ...catalog.catalog.items.filter(
-                          (m) => m.id !== opening.current?.id
-                      ),
-                  ]
+            anchor.current && anchorInCatalog < 0
+                ? [anchor.current, ...catalog.catalog.items]
                 : catalog.catalog.items,
-        [catalog.catalog.items]
+        [catalog.catalog.items, anchorInCatalog]
     );
     const [visible, setVisible] = useState<typeof items>([]);
     const guide = useGridGuide(tv.guideClient, visible, tv.data.epg);
@@ -58,6 +68,17 @@ export function GridSchedule({
         catalog.loadMore,
         catalog.hasMore
     );
+    const initialFocused = useRef(false);
+    useEffect(() => {
+        if (initialFocused.current || !items.length || !anchor.current) return;
+        const idx = items.findIndex((m) => m.id === anchor.current?.id);
+        if (idx >= 0) {
+            initialFocused.current = true;
+            const pane = navigation.list.current;
+            if (pane) pane.scrollTop = Math.max(0, idx * 88 - 88);
+            navigation.focus(idx, true, Date.now(), axis);
+        }
+    }, [items]);
     const indices = useGridRows(
         items,
         navigation.scroll,
@@ -99,9 +120,13 @@ export function GridSchedule({
             navigation.selection.time
         );
     const unavailable = !tv.data.epg
-        ? 'Programme guide is disabled in Settings.'
+        ? isEn
+            ? 'Programme guide is disabled in Settings.'
+            : 'Guia de programação desativado nas Configurações.'
         : !guide.supported
-          ? 'This source does not supply a programme guide.'
+          ? isEn
+              ? 'This source does not supply a programme guide.'
+              : 'Esta fonte não fornece guia de programação.'
           : '';
     const shift = (hours: number) =>
         setAxis({
@@ -146,6 +171,23 @@ export function GridSchedule({
             restoreFocus('player-toggle');
         }
     };
+    const previewChannel = async () => {
+        if (!channel || channel.id === tv.playing?.id) return;
+        setStarting(true);
+        playback.current?.abort();
+        playback.current = new AbortController();
+        const started = await tv.play(
+            channel,
+            category,
+            'live-grid-guide',
+            playback.current.signal
+        );
+        if (!mounted.current) return;
+        setStarting(false);
+        if (started) {
+            tv.setSelected(channel);
+        }
+    };
     const inspect = () => restoreFocus('grid-watch');
     return (
         <>
@@ -164,16 +206,21 @@ export function GridSchedule({
                         );
                     }}
                 >
-                    Now
-                </button>
-                <button aria-label="Previous day" onClick={() => shiftDay(-1)}>
-                    −1 day
+                    {isEn ? 'Now' : 'Agora'}
                 </button>
                 <button
-                    aria-label="Earlier programmes"
+                    aria-label={isEn ? 'Previous day' : 'Dia anterior'}
+                    onClick={() => shiftDay(-1)}
+                >
+                    {isEn ? '−1 day' : '−1 dia'}
+                </button>
+                <button
+                    aria-label={
+                        isEn ? 'Earlier programmes' : 'Programas anteriores'
+                    }
                     onClick={() => shift(-GUIDE_SPAN / GUIDE_HOUR)}
                 >
-                    ← Earlier
+                    {isEn ? '← Earlier' : '← Antes'}
                 </button>
                 <span class="grid-date">
                     {new Date(axis.startMs).toLocaleDateString([], {
@@ -184,13 +231,16 @@ export function GridSchedule({
                     · {gridTime(axis.startMs)}–{gridTime(axis.endMs)}
                 </span>
                 <button
-                    aria-label="Later programmes"
+                    aria-label={isEn ? 'Later programmes' : 'Próximos programas'}
                     onClick={() => shift(GUIDE_SPAN / GUIDE_HOUR)}
                 >
-                    Later →
+                    {isEn ? 'Later →' : 'Depois →'}
                 </button>
-                <button aria-label="Next day" onClick={() => shiftDay(1)}>
-                    +1 day
+                <button
+                    aria-label={isEn ? 'Next day' : 'Próximo dia'}
+                    onClick={() => shiftDay(1)}
+                >
+                    {isEn ? '+1 day' : '+1 dia'}
                 </button>
             </div>
             <GridGuideRows
@@ -213,22 +263,37 @@ export function GridSchedule({
                     {tv.error}
                 </p>
             ) : null}
-            {starting ? <p role="status">Opening channel…</p> : null}
+            {starting ? (
+                <p role="status">
+                    {isEn ? 'Opening channel…' : 'Abrindo canal…'}
+                </p>
+            ) : null}
             <footer class="grid-details">
-                <div>
+                <div
+                    class="grid-preview-slot preview-placeholder"
+                    aria-label="Prévia do canal"
+                >
+                    {!tv.playing ? (
+                        <span class="grid-preview-empty">
+                            {isEn ? 'No active preview' : 'Sem prévia ativa'}
+                        </span>
+                    ) : null}
+                </div>
+                <div class="grid-details-copy">
                     <small>
-                        {channel?.title ?? 'Choose a channel'}
+                        {channel?.title ??
+                            (isEn ? 'Choose a channel' : 'Escolha um canal')}
                         {program
                             ? ` · ${gridTime(program.start)}–${gridTime(program.end)}`
                             : ''}
                     </small>
-                    <h2>{program?.title ?? 'Live TV'}</h2>
+                    <h2>{program?.title ?? (isEn ? 'Live TV' : 'TV ao Vivo')}</h2>
                     <div
                         class="grid-description"
                         tabIndex={0}
                         data-tv-scroll
                         data-focus="grid-description"
-                        aria-label="Programme description"
+                        aria-label="Descrição do programa"
                         key={program?.id}
                         onKeyDown={(event) => {
                             if (
@@ -243,11 +308,15 @@ export function GridSchedule({
                         }}
                     >
                         {schedule?.status === 'error'
-                            ? 'Programme refresh failed. Use Refresh guide to retry. '
+                            ? isEn
+                                ? 'Programme refresh failed. Use Refresh guide to retry. '
+                                : 'Falha ao atualizar programação. Use Atualizar guia. '
                             : ''}
                         {program?.description ||
                             unavailable ||
-                            'Only programmes supplied by this source are shown. Watch live opens the current broadcast.'}
+                            (isEn
+                                ? 'Only programmes supplied by this source are shown. Watch live opens the current broadcast.'
+                                : 'Mostrando a grade fornecida pela fonte. Assistir ao vivo abre a transmissão atual.')}
                     </div>
                 </div>
                 <div class="grid-details-actions">
@@ -257,8 +326,17 @@ export function GridSchedule({
                         disabled={!channel || starting}
                         onClick={watch}
                     >
-                        Watch live ▶
+                        {isEn ? 'Watch live ▶' : 'Assistir ao vivo ▶'}
                     </button>
+                    {channel && channel.id !== tv.playing?.id ? (
+                        <button
+                            data-focus="grid-preview"
+                            disabled={starting}
+                            onClick={() => void previewChannel()}
+                        >
+                            {isEn ? 'Preview here' : 'Prévia aqui'}
+                        </button>
+                    ) : null}
                     <button
                         onClick={() =>
                             navigation.focus(
@@ -268,10 +346,12 @@ export function GridSchedule({
                             )
                         }
                     >
-                        Back to programmes ↑
+                        {isEn ? 'Back to programmes ↑' : 'Voltar à grade ↑'}
                     </button>
                     {!unavailable ? (
-                        <button onClick={guide.retry}>Refresh guide</button>
+                        <button onClick={guide.retry}>
+                            {isEn ? 'Refresh guide' : 'Atualizar guia'}
+                        </button>
                     ) : null}
                 </div>
             </footer>

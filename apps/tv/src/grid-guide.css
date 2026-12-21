@@ -4,7 +4,7 @@
 }
 .grid-guide {
     height: 100%;
-    padding: var(--tv-safe-y) var(--tv-safe-x);
+    padding: 20px var(--tv-safe-x);
     display: flex;
     flex-direction: column;
 }
@@ -12,21 +12,22 @@
     display: flex;
     align-items: center;
     flex: none;
-    margin-bottom: 16px;
+    margin-bottom: 10px;
 }
 .grid-guide-header > div {
     margin-right: auto;
 }
 .grid-guide-header h1 {
-    font-size: var(--tv-type-title);
-    margin: 4px 0 0;
+    font-size: 32px;
+    margin: 0;
 }
 .grid-guide-header .muted {
-    font-size: var(--tv-type-eyebrow);
-    letter-spacing: var(--tv-tracking-eyebrow);
+    display: none;
 }
 .grid-guide-header > button {
-    margin-left: 18px;
+    margin-left: 14px;
+    min-height: 46px;
+    padding: 8px 18px;
     max-width: 40%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -36,10 +37,13 @@
     display: flex;
     flex: none;
     align-items: center;
-    margin-bottom: 20px;
+    margin-bottom: 10px;
 }
 .grid-toolbar button {
-    margin-right: 12px;
+    margin-right: 10px;
+    min-height: 44px;
+    padding: 6px 14px;
+    font-size: 17px;
     white-space: nowrap;
 }
 .grid-date {
@@ -184,47 +188,78 @@
 }
 .grid-details {
     display: flex;
+    align-items: center;
     flex: none;
-    padding-top: 22px;
-    margin-top: 12px;
+    padding-top: 12px;
+    margin-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    gap: 18px;
+    height: 124px;
 }
-.grid-details > div:first-child {
+.grid-preview-slot {
+    width: 196px;
+    height: 110px;
+    flex: none;
+    border-radius: 10px;
+    background: #0a0a0c;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+.grid-preview-empty {
+    color: var(--tv-muted);
+    font-size: 14px;
+}
+.native-player.grid-pip {
+    position: fixed;
+    z-index: 45;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 2px solid rgba(255, 255, 255, 0.28);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
+    pointer-events: none;
+}
+.grid-details-copy {
     flex: 1;
     min-width: 0;
-    padding-right: 32px;
 }
 .grid-details small {
     color: var(--tv-muted);
-    font-size: var(--tv-type-eyebrow);
+    font-size: 15px;
 }
 .grid-details h2 {
-    font-family: var(--tv-font-serif);
-    font-weight: 600;
-    font-size: var(--tv-type-heading);
-    margin: 8px 0;
+    font-family: var(--tv-font-sans);
+    font-weight: 700;
+    font-size: 22px;
+    margin: 2px 0 4px;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
 .grid-description {
-    height: 72px;
-    overflow-y: scroll;
-    font-size: var(--tv-type-eyebrow);
-    line-height: 1.6;
+    height: 44px;
+    overflow-y: auto;
+    font-size: 15px;
+    line-height: 1.4;
     color: var(--tv-muted);
-    padding-right: 16px;
+    padding-right: 12px;
 }
 .grid-details-actions {
     display: flex;
-    flex-direction: column;
-    width: 270px;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 10px;
     flex: none;
 }
 .grid-details-actions button {
-    min-height: var(--tv-control-height);
-    font-size: var(--tv-type-meta);
-    padding: 8px 20px;
-    margin-bottom: var(--tv-space-1);
+    min-height: 48px;
+    font-size: 17px;
+    padding: 8px 16px;
+    margin-bottom: 0;
+    white-space: nowrap;
 }
 .grid-loading {
     padding: 12px;

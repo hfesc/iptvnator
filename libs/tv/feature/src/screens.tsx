@@ -19,7 +19,20 @@ import {
 } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
 import { ViewingCard } from './viewing-card';
-import { buildCatalogShowcaseRails, buildHomeRails } from './curated-rails';
+import {
+    buildCatalogShowcaseRails,
+    buildHomeRails,
+    extractYear,
+} from './curated-rails';
+
+function matchesYearFilter(year: number, filter: string): boolean {
+    if (!filter) return true;
+    if (filter === '2020-2022') return year >= 2020 && year <= 2022;
+    if (filter === '2010-2019') return year >= 2010 && year <= 2019;
+    if (filter === 'classic') return year > 0 && year < 2010;
+    const exact = Number.parseInt(filter, 10);
+    return Number.isFinite(exact) ? year === exact : true;
+}
 export function Home({
     tv,
     feature,
@@ -156,17 +169,28 @@ export function Home({
 export function CatalogScreen({ tv }: { tv: TvModel }) {
     const r = tv.route;
     const rawList = tv.catalog.items;
+    const [yearFilter, setYearFilter] = useState('');
+    useEffect(() => {
+        setYearFilter('');
+    }, [r.view, r.kind]);
     const shouldUnify = tv.data.uiFlags?.unifyVariants !== false;
-    const list =
+    const unifiedList =
         shouldUnify && (r.kind === 'movie' || r.kind === 'series')
             ? unifyMediaVariants(rawList)
             : rawList;
+    const list =
+        yearFilter && (r.kind === 'movie' || r.kind === 'series')
+            ? unifiedList.filter((item) =>
+                  matchesYearFilter(extractYear(item), yearFilter)
+              )
+            : unifiedList;
     const lang = tv.data.language;
     const isBrowseTab = r.view === 'movies' || r.view === 'series';
     const showShowcase =
         isBrowseTab &&
         !r.query &&
         !r.category &&
+        !yearFilter &&
         (r.kind === 'movie' || r.kind === 'series');
     const showcaseRails = showShowcase
         ? buildCatalogShowcaseRails(r.kind as 'movie' | 'series', list, lang)
@@ -321,7 +345,40 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                     />
                 </label>
                 {r.kind === 'movie' || r.kind === 'series' ? (
-                    <CatalogOrder tv={tv} kind={r.kind} />
+                    <>
+                        <label>
+                            {lang === 'en' ? 'Release year' : 'Ano'}
+                            <TvSelect
+                                label={lang === 'en' ? 'Release year' : 'Ano'}
+                                focusKey="catalog-year"
+                                value={yearFilter}
+                                options={[
+                                    {
+                                        value: '',
+                                        label:
+                                            lang === 'en'
+                                                ? 'All years'
+                                                : 'Todos os anos',
+                                    },
+                                    { value: '2026', label: '2026' },
+                                    { value: '2025', label: '2025' },
+                                    { value: '2024', label: '2024' },
+                                    { value: '2023', label: '2023' },
+                                    { value: '2020-2022', label: '2020 – 2022' },
+                                    { value: '2010-2019', label: '2010 – 2019' },
+                                    {
+                                        value: 'classic',
+                                        label:
+                                            lang === 'en'
+                                                ? 'Classics (<2010)'
+                                                : 'Clássicos (<2010)',
+                                    },
+                                ]}
+                                onChange={(value) => setYearFilter(value)}
+                            />
+                        </label>
+                        <CatalogOrder tv={tv} kind={r.kind} />
+                    </>
                 ) : null}
             </div>
             <CatalogSortNotice tv={tv} />

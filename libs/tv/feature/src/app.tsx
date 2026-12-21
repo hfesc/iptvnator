@@ -76,13 +76,14 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
     const playlist = usePlayerPlaylist(tv, browse);
     useEffect(() => {
         const position = () => {
-            const rect = document
-                .querySelector('.preview-placeholder')
-                ?.getBoundingClientRect();
+            const slot =
+                document.querySelector('.grid-preview-slot') ??
+                document.querySelector('.preview-placeholder');
+            const rect = slot?.getBoundingClientRect();
             const frame = document.querySelector<HTMLElement>(
-                '.native-player.preview'
+                '.native-player.preview, .native-player.grid-pip'
             );
-            if (rect && frame)
+            if (rect && rect.width > 0 && frame)
                 Object.assign(frame.style, {
                     left: `${rect.left}px`,
                     top: `${rect.top}px`,

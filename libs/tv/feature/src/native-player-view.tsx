@@ -199,10 +199,11 @@ export function NativePlayerView({
     );
     const hasProgressWarning = !!tv.progressSaveNotice.message;
 
+    const inGridPip = overlay.panel === 'grid' && !!current;
     useLayoutEffect(() => {
         if (!current || !hasSamsungAvPlay()) return;
         const syncRect = () => {
-            if (tv.fullscreen) {
+            if (tv.fullscreen && !inGridPip) {
                 tv.player.current?.updateDisplayRect({
                     x: 0,
                     y: 0,
@@ -211,7 +212,11 @@ export function NativePlayerView({
                 });
                 return;
             }
-            const box = containerRef.current?.getBoundingClientRect();
+            const box = (
+                inGridPip
+                    ? document.querySelector('.grid-preview-slot')
+                    : containerRef.current
+            )?.getBoundingClientRect();
             const vw = window.innerWidth || 1920;
             const vh = window.innerHeight || 1080;
             if (!box || box.width <= 0 || box.height <= 0) return;
@@ -227,7 +232,7 @@ export function NativePlayerView({
         syncRect();
         window.addEventListener('resize', syncRect);
         return () => window.removeEventListener('resize', syncRect);
-    }, [current?.id, tv.fullscreen, usingAvPlay]);
+    }, [current?.id, tv.fullscreen, usingAvPlay, inGridPip]);
 
     const upNext = useUpNext(
         tv,
@@ -356,7 +361,7 @@ export function NativePlayerView({
     return (
         <div
             ref={containerRef}
-            class={`native-player ${tv.fullscreen ? 'fullscreen' : 'preview'} ${usingAvPlay ? 'avplay' : ''}`}
+            class={`native-player ${inGridPip ? 'grid-pip' : tv.fullscreen ? 'fullscreen' : 'preview'} ${usingAvPlay ? 'avplay' : ''}`}
             hidden={!current}
             onClick={clickPicture}
         >
